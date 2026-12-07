@@ -21,6 +21,7 @@
 		"titleTopics": "Teme",
 		"titleTools": "Orodja",
 		"statusLanguages": "Po Wikidokumentarcih je mogoče krmariti v katerem koli jeziku, ki je na voljo v Wikipodatkih. To je odlična priložnost za majhne jezike. Prevodi se izvajajo v TranslateWikiju.",
+		"getInvolved": "Pridružite se!",
 		"titleTranslate": "Prevedi"
 	},
 	"MainPage": {
@@ -165,6 +166,7 @@
 			"addLocation": "Dodaj lokacijo",
 			"removeLocation": "Odstrani lokacijo",
 			"event": "Dogodek",
+			"addEvent": "Dodaj dogodek",
 			"copyright": "Avtorske pravice",
 			"license": "Avtorskopravna licenca",
 			"image": "Slika",
