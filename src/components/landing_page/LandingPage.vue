@@ -5,8 +5,9 @@
       <!-- <img v-bind:src="photoOfTheDay" class="cover-image"> -->
       <!-- https://upload.wikimedia.org/wikipedia/commons/a/ad/Kulutusosuuskuntien_Keskusliiton_kokoelma_D1974_11333A_%2830804608561%29.jpg -->
       <img
-        src="https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/GALIMANTAPA.jpg/2560px-GALIMANTAPA.jpg"
+        src="https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/GALIMANTAPA.jpg/1920px-GALIMANTAPA.jpg"
         class="cover-image"
+        alt="Gali Mantapa, Chitradurga Fort"
       >
       <div class="bottomshade">
         <div class="titlebox">
@@ -16,7 +17,7 @@
       </div>
     </div>
     <div class="intro" style="padding-top:10px;">
-      Photo: <a href="https://commons.wikimedia.org/wiki/File:GALIMANTAPA.jpg">Rock cut Temples, Chitradurga - tempel in Chitradurga, India</a> by Basavarajmin21, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed">CC BY-SA 4.0</a>. The image is the winner of the Wiki Loves Monuments India 2021 contest. Read more about the <a :href="'/Q97440924?language=' + this.$i18n.locale">Temple in Chitradurga.</a>
+      Photo (cropped): <a href="https://commons.wikimedia.org/wiki/File:GALIMANTAPA.jpg">Gali Mantapa, Chitradurga Fort, India</a> by Basavarajmin21, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed">CC BY-SA 4.0</a>. The image is the winner of the Wiki Loves Monuments India 2021 contest. Read more about the <a :href="'/Q97440924?language=' + this.$i18n.locale">Temple in Chitradurga.</a>
     </div>
     <div class="site-info">
       <div class="subtitle">{{ $t('LandingPage.titleDescription') }}</div>
@@ -133,7 +134,8 @@
           <div class="logogrid">
             <img
               class="logo"
-              src="https://wikidocumentaries.wmcloud.org/w/images/f/f2/OK_LG_LOGO_FINLAND_RGB.png"
+              src="https://www.okf.fi/wp-content/uploads/sites/23/2024/10/OKFI-landscape-full-rgb@4x-768x219.png"
+              alt="Open Knowledge Finland"
             >
           </div>
         </div>
@@ -142,11 +144,13 @@
           <div class="logogrid">
             <img
               class="logo"
-              src="https://wikidocumentaries.wmcloud.org/w/images/5/5b/Kone_logo.jpeg"
+              src="https://koneensaatio.fi/wp-content/uploads/2026/03/Koneen_Saatio_logo_fineng_black_crop.png"
+              alt="Kone Foundation"
             >
             <img
               class="logo"
-              src="https://wikidocumentaries.wmcloud.org/w/images/a/a4/EYCH2018_Logos_Yellow-EN-300.png"
+              src="https://www.heritagecouncil.ie/content/images/_608x400_fit_center-center_98_none/20171212_EYCH2018_LogosSignature_Yellow_EN.jpg"
+              alt="European Year of Cultural Heritage 2018"
             >
           </div>
         </div>
