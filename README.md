@@ -23,6 +23,8 @@ or configure an appropriate tile provider in `src/common/baseMapStyle.js`.
 
 ## Build Setup
 
+Node.js 22.12 or later is required.
+
 ``` bash
 # install dependencies
 npm install
@@ -37,7 +39,7 @@ API_URL=http://localhost:3000/ npm run dev
 # build for production with minification
 npm run build
 
-# build for production and view the bundle analyzer report
+# build for production and save a bundle analysis report to dist/report.html
 npm run build --report
 
 # run unit tests
@@ -47,4 +49,4 @@ npm run unit
 npm test
 ```
 
-For a detailed explanation on how things work, check out the [guide](http://vuejs-templates.github.io/webpack/) and [docs for vue-loader](http://vuejs.github.io/vue-loader).
+The UI uses Vite for development and production builds.

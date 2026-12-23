@@ -360,7 +360,6 @@ export default {
       ],
     };
   },
-  mounted: {},
   computed: {
     commonsCat() {
       const statements =

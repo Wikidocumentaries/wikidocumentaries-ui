@@ -53,7 +53,7 @@ describe('topic result displays', () => {
   sections.forEach(([name, entityKey, listRouter, hasMap]) => {
     it('renders ' + name + ' gallery and list with its original target', async () => {
       jest.clearAllMocks()
-      const section = require('@/components/topic_page/' + name + '.vue')
+      const section = require('@/components/topic_page/' + name + '.vue').default
       const Constructor = Vue.extend(Object.assign({}, section, {
         mounted () {}
       }))
@@ -106,7 +106,7 @@ describe('topic result displays', () => {
   })
 
   it('retains the missing-image placeholder and plain caption for instances', () => {
-    const section = require('@/components/topic_page/Instances.vue')
+    const section = require('@/components/topic_page/Instances.vue').default
     const Constructor = Vue.extend(Object.assign({}, section, { mounted () {} }))
     const vm = new Constructor({
       components: { RouterLink: routerLink, DisplayMenu: menu, ToolbarMenu: menu },
@@ -124,7 +124,7 @@ describe('topic result displays', () => {
 
   it('does not fit bounds when no items have coordinates', () => {
     jest.clearAllMocks()
-    const TopicResultsMap = require('@/components/topic_page/TopicResultsMap.vue')
+    const TopicResultsMap = require('@/components/topic_page/TopicResultsMap.vue').default
     const Constructor = Vue.extend(TopicResultsMap)
     const vm = new Constructor({ propsData: {
       items: [{ id: 'one' }],
@@ -145,7 +145,7 @@ describe('topic result displays', () => {
     ]
     const post = jest.spyOn(axios, 'post').mockResolvedValue({ data: {} })
     const simplify = jest.spyOn(wdk.simplify, 'sparqlResults').mockReturnValue(records)
-    const section = require('@/components/topic_page/Instances.vue')
+    const section = require('@/components/topic_page/Instances.vue').default
     const vm = new (Vue.extend(section))({
       components: { DisplayMenu: menu, ToolbarMenu: menu },
       beforeCreate () {
@@ -176,7 +176,7 @@ describe('topic result displays', () => {
     const simplify = jest.spyOn(wdk.simplify, 'sparqlResults').mockReturnValue([
       { id: 'one', instance: { value: 'Q1', label: 'No image' } }
     ])
-    const section = require('@/components/topic_page/Instances.vue')
+    const section = require('@/components/topic_page/Instances.vue').default
     const vm = new (Vue.extend(section))({
       components: { DisplayMenu: menu, ToolbarMenu: menu },
       beforeCreate () {

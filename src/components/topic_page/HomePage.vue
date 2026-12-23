@@ -143,8 +143,6 @@ export default {
     Works
   },
   computed: {},
-  mounted: {
-  },
   methods: {
     onShowImagesOnMap() {
       this.$nextTick(function() {
