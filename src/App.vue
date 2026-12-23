@@ -1023,7 +1023,7 @@ i.wikiglyph {
     color:white !important;
 }
 
-.mapboxgl-popup-content {
+.maplibregl-popup-content {
   padding: 0px;
 }
 

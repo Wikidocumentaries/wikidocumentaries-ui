@@ -15,6 +15,11 @@ the shared sorting and image-based gallery fallback. Display modes are defined i
 `src/common/viewModes.js`; the shared display menu offers the map option only to
 sections that support it.
 
+Topic maps use MapLibre GL JS and OpenStreetMap's standard raster tiles, with
+visible attribution. The tile service is best-effort and intended for light use;
+production deployments must follow the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/)
+or configure an appropriate tile provider in `src/common/baseMapStyle.js`.
+
 
 ## Build Setup
 

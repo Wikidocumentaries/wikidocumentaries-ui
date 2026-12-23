@@ -3,10 +3,10 @@
 </template>
 
 <script>
-import mapboxgl from 'mapbox-gl'
+import maplibregl from 'maplibre-gl'
 import bbox from '@turf/bbox'
 import { geometryCollection, geometry } from '@turf/helpers'
-import { MAPBOX_AT } from '@/common/tokens'
+import { createBaseMapStyle } from '@/common/baseMapStyle'
 
 export default {
   name: 'TopicResultsMap',
@@ -17,13 +17,14 @@ export default {
     fitPadding: { type: [Number, Object], default: null }
   },
   mounted () {
-    mapboxgl.accessToken = MAPBOX_AT
-    this.map = new mapboxgl.Map({
+    this.map = new maplibregl.Map({
       container: this.$refs.container,
-      style: 'mapbox://styles/mapbox/streets-v11',
+      style: createBaseMapStyle(),
       center: this.center,
-      zoom: 12
+      zoom: 12,
+      attributionControl: false
     })
+    this.map.addControl(new maplibregl.AttributionControl({ compact: false }))
     const points = []
     this.items.forEach(item => {
       if (!item.coordinates) return
@@ -34,9 +35,9 @@ export default {
         return
       }
       points.push(geometry('Point', coordinates))
-      new mapboxgl.Marker()
+      new maplibregl.Marker()
         .setLngLat(coordinates)
-        .setPopup(new mapboxgl.Popup().setMaxWidth('300px').setHTML(this.popupHtml(item)))
+        .setPopup(new maplibregl.Popup().setMaxWidth('300px').setHTML(this.popupHtml(item)))
         .addTo(this.map)
     })
     if (this.fitPadding !== null && points.length) {

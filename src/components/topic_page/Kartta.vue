@@ -1,5 +1,5 @@
 <template>
-<div v-if="this.$store.state.wikidocumentaries.wikidata.geo.lat">
+<div v-if="lat != null && lon != null">
   <div class="gallery-component">
     <div class="toolbar">
       <h1 class="header-title">{{ $t('topic_page.TopicMap.headerTitle') }}</h1>
@@ -11,17 +11,15 @@
         v-show="osmElements != undefined"
       ></HeaderLink>
     </div>
-      <div id="mapContainer" class="basemap"></div>
+      <div ref="mapContainer" id="mapContainer" class="basemap"></div>
   </div>
 </div>
 </template>
 
 <script>
 import HeaderLink from "@/components/HeaderLink";
-import mapboxgl from 'mapbox-gl'
-import { MAPBOX_AT } from '@/common/tokens'
-import axios from 'axios'
-import wdk from 'wikidata-sdk'
+import maplibregl from 'maplibre-gl'
+import { createBaseMapStyle } from '@/common/baseMapStyle'
 import bbox from '@turf/bbox'
 import { geometryCollection, geometry } from '@turf/helpers'
 
@@ -41,33 +39,39 @@ export default {
   mounted () {
     const lat = this.lat
     const lon = this.lon
+    if (lat == null || lon == null) return
     const wikidataId = this.$store.state.wikidocumentaries.wikidataId
-    const statements = this.$store.state.wikidocumentaries.wikidata.statements
 
-    mapboxgl.accessToken = MAPBOX_AT
-    const kartta = new mapboxgl.Map({
-      container: 'mapContainer',
-      style: 'mapbox://styles/mapbox/streets-v11',
+    const kartta = new maplibregl.Map({
+      container: this.$refs.mapContainer,
+      style: createBaseMapStyle(),
       center: [lon, lat],
-      zoom: 12
+      zoom: 12,
+      attributionControl: false
     })
+    this.map = kartta
+    kartta.addControl(new maplibregl.AttributionControl({ compact: false }))
 
     kartta.scrollZoom.disable()
     kartta.on('click', function (e) {
       kartta.scrollZoom.enable()
     })
 
-    kartta.addControl(new mapboxgl.NavigationControl())
+    kartta.addControl(new maplibregl.NavigationControl())
 
-    const marker = new mapboxgl.Marker()
+    new maplibregl.Marker()
       .setLngLat([lon, lat])
       .addTo(kartta)
 
-    kartta.on('load', function () {
+    kartta.on('load', () => {
       // Request for Wikidata linked shape from OpenStreetMap data
-      fetch(`https://osm.wikidata.link/tagged/api/item/${wikidataId}?geojson=1`)
-        .then(response => response.json())
+      return fetch(`https://osm.wikidata.link/tagged/api/item/${wikidataId}?geojson=1`)
+        .then(response => {
+          if (!response.ok) throw new Error('OSM shape request failed: ' + response.status)
+          return response.json()
+        })
         .then(data => {
+          if (this.map !== kartta) return
           this.osmElements = data.osm;
 /*           console.log(this.osmElements); */
 
@@ -103,7 +107,7 @@ export default {
               ],
               'line-opacity': 1
             }
-          }, 'waterway-label')
+          })
 
           // Draw fills of polygon osm geometries below any label layers
           kartta.addLayer({
@@ -116,7 +120,7 @@ export default {
               'fill-opacity': 0.2
             },
             'filter': ["in", "Polygon", ["geometry-type"]],
-          }, 'waterway-label')
+          })
 
           // Fit map to shape if available
           if (geojson.geometries.length) {
@@ -131,7 +135,14 @@ export default {
             this.zoom = kartta.getZoom().toFixed(2);
           }
         })
+        .catch(error => console.error('Could not load OSM shapes:', error))
     })
+  },
+  beforeDestroy () {
+    if (this.map) {
+      this.map.remove()
+      this.map = null
+    }
   },
   methods: {
     fitTitle (title) {

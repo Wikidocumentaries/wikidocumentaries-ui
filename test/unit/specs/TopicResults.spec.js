@@ -1,12 +1,12 @@
 import Vue from 'vue'
-import mapboxgl from 'mapbox-gl'
+import maplibregl from 'maplibre-gl'
 import axios from 'axios'
 import wdk from 'wikidata-sdk'
 import { selectTopicResults } from '@/common/topicResults'
 import { VIEW_MODES } from '@/common/viewModes'
 
-jest.mock('mapbox-gl', () => {
-  const map = { remove: jest.fn(), fitBounds: jest.fn() }
+jest.mock('maplibre-gl', () => {
+  const map = { remove: jest.fn(), fitBounds: jest.fn(), addControl: jest.fn() }
   const marker = {
     setLngLat: jest.fn().mockReturnThis(),
     setPopup: jest.fn().mockReturnThis(),
@@ -20,6 +20,7 @@ jest.mock('mapbox-gl', () => {
     Map: jest.fn(() => map),
     Marker: jest.fn(() => marker),
     Popup: jest.fn(() => popup),
+    AttributionControl: jest.fn(),
     map,
     marker,
     popup
@@ -85,18 +86,22 @@ describe('topic result displays', () => {
         vm.viewMode = 2
         await Vue.nextTick()
         expect(vm.$el.querySelector('#' + name + 'MapContainer')).not.toBeNull()
-        expect(mapboxgl.marker.setLngLat).toHaveBeenCalledWith([24.1, 60.2])
-        expect(mapboxgl.popup.setHTML.mock.calls[0][0]).toContain('First')
-        expect(mapboxgl.map.fitBounds.mock.calls.length).toBe(name === 'Works' ? 0 : 1)
+        const options = maplibregl.Map.mock.calls[0][0]
+        expect(options.style.sources.openstreetmap.tiles).toEqual(['https://tile.openstreetmap.org/{z}/{x}/{y}.png'])
+        expect(options.style.sources.openstreetmap.attribution).toContain('OpenStreetMap')
+        expect(maplibregl.AttributionControl).toHaveBeenCalledWith({ compact: false })
+        expect(maplibregl.marker.setLngLat).toHaveBeenCalledWith([24.1, 60.2])
+        expect(maplibregl.popup.setHTML.mock.calls[0][0]).toContain('First')
+        expect(maplibregl.map.fitBounds.mock.calls.length).toBe(name === 'Works' ? 0 : 1)
         vm.viewMode = 1
         await Vue.nextTick()
         expect(vm.$el.querySelector('#' + name + 'MapContainer')).toBeNull()
-        expect(mapboxgl.map.remove).toHaveBeenCalledTimes(1)
+        expect(maplibregl.map.remove).toHaveBeenCalledTimes(1)
         vm.viewMode = 2
         await Vue.nextTick()
       }
       vm.$destroy()
-      if (hasMap) expect(mapboxgl.map.remove).toHaveBeenCalledTimes(2)
+      if (hasMap) expect(maplibregl.map.remove).toHaveBeenCalledTimes(2)
     })
   })
 
@@ -128,9 +133,9 @@ describe('topic result displays', () => {
       fitPadding: 50
     } })
     vm.$mount()
-    expect(mapboxgl.map.fitBounds).not.toHaveBeenCalled()
+    expect(maplibregl.map.fitBounds).not.toHaveBeenCalled()
     vm.$destroy()
-    expect(mapboxgl.map.remove).toHaveBeenCalledTimes(1)
+    expect(maplibregl.map.remove).toHaveBeenCalledTimes(1)
   })
 
   it('keeps image filtering, list contents and sorting in the section', async () => {
