@@ -919,7 +919,7 @@ export default new Vuex.Store({
             commit('setWikidataId', params.wikidata);
             var promiseWiki = dispatch('getWikiDocumentariesData', params);
             //var promiseImages = dispatch('getTopicImages', params)
-            promiseWiki.then((data) => {
+            return promiseWiki.then((data) => {
 
                 //console.log(data);
 
@@ -936,11 +936,6 @@ export default new Vuex.Store({
                     commit('setWikidataId', params.wikidata);
 
                     commit('setWikidocumentariesDataState', WIKI.STATES.LOADING_IMAGES_EXTERNAL);
-
-                    // hide /wikipedia/ path from user now that we know the wikidata ID
-                    if (window.location.pathname.indexOf("/wikipedia/") == 0) {
-                        window.history.replaceState(null, "", "/" + params.wikidata + window.location.search);
-                    }
 
                     dispatch('getTopicImages', params).then((result) => {
 
@@ -975,6 +970,10 @@ export default new Vuex.Store({
                         }
                     });
                 }
+                return data;
+            }).catch(error => {
+                console.error('Could not load topic from Wikipedia or Wikidata:', error);
+                commit('setWikidocumentariesDataState', WIKI.STATES.FAIL_WIKI_EXTERNAL);
             });
         },
         async getWikiDocumentariesData(context, params) {

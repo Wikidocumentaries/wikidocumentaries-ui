@@ -23,30 +23,35 @@
                 :key="getID(value) + index"
               >
                 <div class="statement-value">
-                  <div v-if="value.url != null">
+                  <div v-if="value.url != null && (value.id || isExternalURL(value.url))">
                     <a
                       v-if="getTarget(value) != '_self'"
                       :href="getStatementURL(value)"
                       :target="getTarget(value)"
                       :class="getClass(value)"
+                      rel="noopener noreferrer"
                     >{{ getValue(value) }}</a>
                     <router-link
                       v-if="getTarget(value) == '_self'"
                       :to="getStatementURL(value)"
                     >{{ getValue(value) }}</router-link>
-                    <div
-                      v-for="q in value.qualifiers"
-                      :key="q.id"
-                      class="qualifier"
-                    >{{ q.label }}: {{ q.value }}</div>
                   </div>
                   <div v-else>
                     <div>{{ getValue(value) }}</div>
-                    <div
-                      v-for="q in value.qualifiers"
-                      :key="q.id"
-                      class="qualifier"
-                    >{{ q.label }}: {{ q.value }}</div>
+                  </div>
+                  <div
+                    v-for="(q, qualifierIndex) in value.qualifiers"
+                    :key="qualifierIndex"
+                    class="qualifier"
+                  >{{ q.label }}:
+                    <a
+                      v-if="(q.datatype === 'url' || q.datatype === 'external-id') && isExternalURL(q.url)"
+                      :href="q.url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="external"
+                    >{{ q.value }}</a>
+                    <template v-else>{{ q.value }}</template>
                   </div>
                 </div>
               </li>
@@ -211,6 +216,20 @@ export default {
     }
   },
   methods: {
+    isExternalURL(value) {
+      if (typeof value !== "string" || !/^https?:\/\//i.test(value)) {
+        return false;
+      }
+      try {
+        const url = new URL(value);
+        return !url.username && !url.password;
+      } catch (error) {
+        if (error instanceof TypeError) {
+          return false;
+        }
+        throw error;
+      }
+    },
     // switchExpand(event) {
     //   this.expanded = !this.expanded;
     // },

@@ -14,16 +14,8 @@
         </ToolbarMenu>
       </div>
       <div class="intro">{{ $t('topic_page.Location.intro') }}</div>
-      <div v-if="gallery" class="gallery">
-        <!--img :src="wikidocumentaries.galleryImageURL" class="gallery-image"/-->
-        <router-link
-          tag="div"
-          v-for="item in results"
-          :key="item.id"
-          :to="getItemURL(item.item.value)"
-          class="gallery-item"
-        >
-          <img :src="getImageLink(item.image)" class="gallery-image">
+      <TopicResults :items="results" :mode="gallery ? 0 : 1" entity-key="item" :item-url="getItemURL" :image-url="getImageLink">
+        <template slot="gallery" slot-scope="{ item }">
           <div class="thumb-image-info">
             <div class="thumb-credit over">{{ item.relation }}</div>
             <div class="gallery-title">{{ item.item.label }} {{ item.startdate }}<span v-if="item.startdate || item.enddate">–</span>{{ item.enddate }}</div>
@@ -38,23 +30,20 @@
               <!--ImagesRemoveMenu></ImagesRemoveMenu-->
             </div>
           </div>
-        </router-link>
-      </div>
-      <div v-else class="list">
-        <div v-for="item in results" :key="item.id" class="listrow">
-          <a :href="getItemURL(item.item.value)">
-            <span v-if="item.relation">{{ item.relation }} </span><b>{{ item.item.label }}</b> 
+        </template>
+        <template slot="list" slot-scope="{ item }">
+          <span v-if="item.relation">{{ item.relation }} </span><b>{{ item.item.label }}</b>
             {{ item.typeLabel }}
-          </a>
-        </div>
-      </div>
+        </template>
+      </TopicResults>
     </div>
   </div>
 </template>
 
 <script>
+import TopicResults from "@/components/topic_page/TopicResults";
 import ToolbarMenu from "@/components/menu/ToolbarMenu";
-import { sortResults } from "@/common/utils";
+import { selectTopicResults } from "@/common/topicResults";
 import axios from "axios";
 import wdk from "wikidata-sdk";
 import DisplayMenu from "@/components/menu/DisplayMenu";
@@ -79,6 +68,7 @@ let fullResults, currentSort, currentDisplay;
 export default {
   name: "Location",
   components: {
+    TopicResults,
     ToolbarMenu,
     DisplayMenu
   },
@@ -199,7 +189,7 @@ LIMIT 1000
       return "/" + value + "?language=" + this.$i18n.locale;
     },
     getImageLink(value) {
-      return value.replace(/\s/g, _) + "?width=500";
+      return value.replace(/\s/g, "_") + "?width=500";
     }
   }
 };
@@ -208,17 +198,9 @@ const selectResults = lcl => {
   let filteredResults = fullResults;
   if (currentSort[0].includes("time"))
     filteredResults = filteredResults.filter(x => x.time);
-  if (currentDisplay === DISPLAY_ACTIONS.GALLERY) {
-    if (filteredResults.find(x => x.image)) {
-      // If GALLERY and at least one image
-      filteredResults = filteredResults.filter(x => x.image); // select only results with an image
-    } else {
-      currentDisplay = DISPLAY_ACTIONS.LIST; // GALLERY with no images => change to LIST
-    }
-  }
-  return filteredResults
-    .sort(sortResults(currentSort, lcl))
-    .slice(0, MAX_ITEMS_TO_VIEW);
+  const selected = selectTopicResults(filteredResults, currentSort, currentDisplay, lcl, MAX_ITEMS_TO_VIEW);
+  currentDisplay = selected.mode;
+  return selected.items;
 };
 </script>
 

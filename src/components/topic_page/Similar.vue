@@ -14,15 +14,8 @@
         </ToolbarMenu>
       </div>
       <div class="intro">{{ $t('topic_page.Similar.intro') }}</div>
-      <div v-if="viewMode === VIEW_MODES.GALLERY" class="gallery">
-        <router-link
-          tag="div"
-          v-for="item in results"
-          :key="item.id"
-          :to="getItemURL(item.item.value)"
-          class="gallery-item"
-        >
-          <img :src="getImageLink(item.image)" class="gallery-image" />
+      <TopicResults :items="results" :mode="viewMode" entity-key="item" :item-url="getItemURL" :image-url="getImageLink">
+        <template slot="gallery" slot-scope="{ item }">
           <div class="thumb-image-info">
             <div class="gallery-title">{{ item.item.label }}</div>
             <div class="thumb-credit">
@@ -33,31 +26,28 @@
             <div class="left-align"></div>
             <div class="right-align"></div>
           </div>
-        </router-link>
-      </div>
-      <div v-else-if="viewMode === VIEW_MODES.LIST" class="list">
-        <div v-for="item in results" :key="item.id" class="listrow">
-          <a :href="getItemURL(item.item.value)">
-            <b>{{ item.item.label }}</b> {{ item.item.description}} {{ item.startdate }}<span v-if="item.startdate || item.enddate">–</span>{{ item.enddate }}
-          </a>
-        </div>
-      </div>
-      <div v-else-if="viewMode === VIEW_MODES.MAP" id="SimilarMapContainer" class="basemap"></div>
+        </template>
+        <template slot="list" slot-scope="{ item }">
+          <b>{{ item.item.label }}</b> {{ item.item.description}} {{ item.startdate }}<span v-if="item.startdate || item.enddate">–</span>{{ item.enddate }}
+        </template>
+        <TopicResultsMap v-if="viewMode === VIEW_MODES.MAP" slot="map"
+          id="SimilarMapContainer" :items="results"
+          :center="[$store.state.wikidocumentaries.wikidata.geo.lon, $store.state.wikidocumentaries.wikidata.geo.lat]"
+          :popup-html="mapPopup" :fit-padding="50" />
+      </TopicResults>
     </div>
   </div>
 </template>
 
 <script>
+import TopicResults from "@/components/topic_page/TopicResults";
+import TopicResultsMap from "@/components/topic_page/TopicResultsMap";
 import ToolbarMenu from "@/components/menu/ToolbarMenu";
-import { sortResults } from "@/common/utils";
-import { MAPBOX_AT } from "@/common/tokens";
+import { selectTopicResults } from "@/common/topicResults";
 import axios from "axios";
 import wdk from "wikidata-sdk";
 import DisplayMenu from "@/components/menu/ComponentViewModeMenu";
-import { VIEW_MODES } from "@/components/menu/ComponentViewModeMenu";
-import mapboxgl from "mapbox-gl";
-import bbox from '@turf/bbox';
-import { geometryCollection, geometry } from '@turf/helpers'
+import { VIEW_MODES } from "@/common/viewModes";
 
 const SORT_ACTIONS = {
   BY_LABEL: 0,
@@ -74,7 +64,7 @@ const SORT_ACTIONS = {
 const MAX_ITEMS_TO_VIEW = 1000;
 const DEFAULT_SORT = ["item.label"];
 
-let fullResults, currentSort, currentDisplay, myMap;
+let fullResults, currentSort, currentDisplay;
 
 export default {
   name: "Similar",
@@ -82,6 +72,8 @@ export default {
     this.VIEW_MODES = VIEW_MODES; // Export for use in template
   },
   components: {
+    TopicResults,
+    TopicResultsMap,
     ToolbarMenu,
     DisplayMenu
   },
@@ -118,7 +110,6 @@ export default {
     currentDisplay = VIEW_MODES.GALLERY;
     var title = this.$store.state.wikidocumentaries.title;
     const statements = this.$store.state.wikidocumentaries.wikidata.statements;
-    mapboxgl.accessToken = MAPBOX_AT;
     let countryid;
     let typeid = "wd:" + this.$store.state.wikidocumentaries.wikidata.instance_of.id;
     let countryvar = "P17";
@@ -225,31 +216,13 @@ GROUP BY ?item ?itemLabel ?itemDescription
     },
     onDisplayChange(menuItem) {
       currentDisplay = menuItem.id;
-      if (currentDisplay == VIEW_MODES.MAP) {
-        this.viewMode = currentDisplay;
-        const lat = this.$store.state.wikidocumentaries.wikidata.geo.lat;
-        const lon = this.$store.state.wikidocumentaries.wikidata.geo.lon;
-
-        this.$nextTick(function () {
-          myMap = new mapboxgl.Map({
-            container: "SimilarMapContainer",
-            style: "mapbox://styles/mapbox/streets-v11",
-            center: [lon, lat],
-            zoom: 12,
-          });
-
-          let points = new Array();
-
-          this.results.forEach(function (item) {
-            let popupHtml = "";
-            let koord;
-            let wikidataPoint;
-            if (item.coordinates) {
-              koord = item.coordinates.split("(")[1].split(")")[0].split(" ");
-              wikidataPoint = geometry('Point', koord);
-              points.push(wikidataPoint);
-              popupHtml = 
-              '<a href="' + 
+      if (currentDisplay !== VIEW_MODES.MAP) {
+        this.results = selectResults(this.$i18n.locale);
+      }
+      this.viewMode = currentDisplay;
+    },
+    mapPopup(item) {
+      return '<a href="' +
               item.item.value +
               '"><div class="popup-body">' +
                 (item.image
@@ -263,33 +236,6 @@ GROUP BY ?item ?itemLabel ?itemDescription
                 (item.item.description ? item.item.description : "") +
 /*                 (item.time ? " " + item.time : "") + */
                 "</div></div></div></a>";
-              console.log(item);
-              var marker = new mapboxgl.Marker()
-                .setLngLat(koord)
-                .setPopup(
-                  new mapboxgl.Popup() // add popups
-                    .setMaxWidth("300px")
-                    .setHTML(popupHtml)
-                )
-                .addTo(myMap);
-            }
-          });
-          const bounds = bbox(geometryCollection(points))
-          myMap.fitBounds(bounds, {
-            padding: 50,
-            maxZoom: 19
-          });
-        });
-      } else {
-        if (myMap) {
-          myMap.remove();
-          myMap = null;
-        }
-        this.results = selectResults(this.$i18n.locale);
-        this.viewMode = currentDisplay;
-      }
-      // console.log("ViewMode changed to: ", this.viewMode);
-      // console.log("VIEW_MODES: ", VIEW_MODES);
     },
     fitTitle(title) {
       var newTitle = title;
@@ -302,7 +248,7 @@ GROUP BY ?item ?itemLabel ?itemDescription
       return "/" + value + "?language=" + this.$i18n.locale;
     },
     getImageLink(value) {
-      return value.replace(/\s/g, _) + "?width=500";
+      return value.replace(/\s/g, "_") + "?width=500";
     }
   }
 };
@@ -311,17 +257,9 @@ const selectResults = lcl => {
   let filteredResults = fullResults;
 	if (currentSort[0].includes("startdate")) filteredResults = filteredResults.filter(x => x.startdate);
 	if (currentSort[0].includes("enddate")) filteredResults = filteredResults.filter(x => x.enddate);
-  if (currentDisplay === VIEW_MODES.GALLERY) {
-    if (filteredResults.find(x => x.image)) {
-      // If GALLERY and at least one image
-      filteredResults = filteredResults.filter(x => x.image); // select only results with an image
-    } else {
-      currentDisplay = VIEW_MODES.LIST; // GALLERY with no images => change to LIST
-    }
-  }
-  return filteredResults
-    .sort(sortResults(currentSort, lcl))
-    .slice(0, MAX_ITEMS_TO_VIEW);
+  const selected = selectTopicResults(filteredResults, currentSort, currentDisplay, lcl, MAX_ITEMS_TO_VIEW);
+  currentDisplay = selected.mode;
+  return selected.items;
 };
 </script>
 

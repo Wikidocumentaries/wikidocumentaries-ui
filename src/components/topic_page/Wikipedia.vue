@@ -24,7 +24,7 @@
       ></HeaderLink>
     </div>
     <div :class="[isExpanded ? 'expanded' : '']" class="text-container">
-      <div v-if="wikipedia.wikipediaURL" class="text wiki-html">
+      <div v-if="wikipedia.wikipediaURL" class="text wiki-html" @click="onArticleLinkClick">
         <div class="excerpt" v-html="wikipedia.excerptHTML"></div>
         <div class="remain" v-html="wikipedia.remainingHTML"></div>
       </div>
@@ -123,6 +123,20 @@ export default {
     Links
   },
   methods: {
+    onArticleLinkClick(event) {
+      if (event.defaultPrevented || event.button !== 0 ||
+          event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      let link = event.target;
+      while (link && link !== event.currentTarget && link.tagName !== 'A') {
+        link = link.parentElement;
+      }
+      if (!link || link === event.currentTarget ||
+          (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+      const href = link.getAttribute('href');
+      if (!href || href.indexOf('/wikipedia/') !== 0) return;
+      event.preventDefault();
+      this.$router.push(href, undefined, error => console.error('Could not open the Wikipedia topic:', error));
+    },
     onLanguageChange(language) {
       this.language = language;
 

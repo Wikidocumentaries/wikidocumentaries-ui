@@ -38,6 +38,21 @@ import WaitPage from '@/components/WaitPage'
 import TopicSearchBox from '@/components/TopicSearchBox'
 import UILanguageMenu from '@/components/menu/UILanguageMenu'
 
+function routeParams(to) {
+    return {
+        topic: to.params.topic,
+        wikidata: to.params.wikidata,
+        language: (to.query.language != undefined ? to.query.language : (to.params.language || 'fi'))
+    }
+}
+
+function isCanonicalNavigation(to, from) {
+    return from.path.indexOf('/wikipedia/') === 0 &&
+        to.name === 'TopicPage' &&
+        to.params.wikidata === store.state.wikidocumentaries.wikidataId &&
+        routeParams(to).language === routeParams(from).language;
+}
+
 export default {
     name: 'MainPage',
     props: ['topic'],
@@ -66,30 +81,38 @@ export default {
         TopicSearchBox
     },
     beforeRouteEnter (to, from, next) {
-        //console.log(to);
-        // TODO
-
-        var params = {
-            topic: to.params.topic,
-            wikidata: to.params.wikidata,
-            language: (to.query.language != undefined ? to.query.language : 'fi')
+        if (isCanonicalNavigation(to, from)) {
+            next();
+            return;
         }
-
-        store.dispatch('updateWikidocumentaries', params).then(res => next());
+        const params = routeParams(to);
+        const loading = store.dispatch('updateWikidocumentaries', params);
+        next(vm => vm.canonicalizeWikipediaRoute(to, params.language, loading));
     },
     beforeRouteUpdate (to, from, next) {
-        //console.log(to);
-        // TODO
-
-        var params = {
-            topic: to.params.topic,
-            wikidata: to.params.wikidata,
-            language: (to.query.language != undefined ? to.query.language : 'fi')
+        if (isCanonicalNavigation(to, from)) {
+            next();
+            return;
         }
 
-        store.dispatch('updateWikidocumentaries', params).then(res => next());
+        const params = routeParams(to);
+        const loading = store.dispatch('updateWikidocumentaries', params);
+        next();
+        this.canonicalizeWikipediaRoute(to, params.language, loading);
     },
     methods: {
+        canonicalizeWikipediaRoute(to, language, loading) {
+            if (to.path.indexOf('/wikipedia/') !== 0) return;
+            loading.then(data => {
+                if (!data || !data.wikidata || this.$route.fullPath !== to.fullPath) return;
+                this.$router.replace({
+                    name: 'TopicPage',
+                    params: { wikidata: data.wikidata.id },
+                    query: Object.assign({}, to.query, { language }),
+                    hash: to.hash
+                }, undefined, error => console.error('Could not navigate to the Wikidata topic:', error));
+            });
+        },
         goToLandingPage(event) {
             this.$router.push('/');
         }

@@ -14,29 +14,14 @@
         </ToolbarMenu>
       </div>
       <div class="intro">{{ $t('topic_page.Cups.intro') }}</div>
-      <div v-if="gallery" class="gallery">
-        <!--img :src="wikidocumentaries.galleryImageURL" class="gallery-image"/-->
-        <router-link
-          tag="div"
-          v-for="item in results"
-          :key="item.id"
-          :to="getItemURL(item.item.value)"
-          class="gallery-item"
-        >
-          <img :src="getImageLink(item.image)" class="gallery-image">
+      <TopicResults :items="results" :mode="gallery ? 0 : 1" entity-key="item" :item-url="getItemURL" :image-url="getImageLink" list-router>
+        <template slot="gallery" slot-scope="{ item }">
           <div class="thumb-image-info">
             <div v-if="item.item.label" class="gallery-title">Gallery</div>
           </div>
-        </router-link>
-      </div>
-      <div v-else class="list">
-        <router-link 
-          tag="div"
-          v-for="item in results" 
-          :key="item.id" 
-          :to="getItemURL(item.item.value)"
-          class="listrow listblock">
-            <div class="icon">
+        </template>
+        <template slot="list" slot-scope="{ item }">
+          <div class="icon">
               <img v-if="item.countryFlag" :src="getImageLink(item.countryFlag)" class="icon-flag">
             </div>
             <div class="content">
@@ -50,15 +35,16 @@
               <div v-if="item.scored" class="thumb-credit">Scored: {{ item.scored }}</div>
               <div v-if="item.conceded" class="thumb-credit">Conceded: {{ item.conceded }}</div>
             </div>
-          </router-link>
-        </div>
+        </template>
+      </TopicResults>
       </div>
     </div>
 </template>
 
 <script>
+import TopicResults from "@/components/topic_page/TopicResults";
 import ToolbarMenu from "@/components/menu/ToolbarMenu";
-import { sortResults } from "@/common/utils";
+import { selectTopicResults } from "@/common/topicResults";
 import axios from "axios";
 import wdk from "wikidata-sdk";
 import DisplayMenu from "@/components/menu/DisplayMenu";
@@ -83,6 +69,7 @@ let fullResults, currentSort, currentDisplay;
 export default {
   name: "Cups",
   components: {
+    TopicResults,
     ToolbarMenu,
     DisplayMenu
   },
@@ -195,7 +182,7 @@ SELECT ?item ?itemLabel ?start ?end ?games ?wins ?losses ?ties ?ranking ?scored 
       return "/" + value + "?language=" + this.$i18n.locale;
     },
     getImageLink(value) {
-      return value.replace(/\s/g, _) + "?width=500";
+      return value.replace(/\s/g, "_") + "?width=500";
     }
   }
 };
@@ -204,17 +191,9 @@ const selectResults = lcl => {
   let filteredResults = fullResults;
   // if (currentSort[0].includes("time"))
   //   filteredResults = filteredResults.filter(x => x.time);
-  if (currentDisplay === DISPLAY_ACTIONS.GALLERY) {
-    if (filteredResults.find(x => x.image)) {
-      // If GALLERY and at least one image
-      filteredResults = filteredResults.filter(x => x.image); // select only results with an image
-    } else {
-      currentDisplay = DISPLAY_ACTIONS.LIST; // GALLERY with no images => change to LIST
-    }
-  }
-  return filteredResults
-    .sort(sortResults(currentSort, lcl))
-    .slice(0, MAX_ITEMS_TO_VIEW);
+  const selected = selectTopicResults(filteredResults, currentSort, currentDisplay, lcl, MAX_ITEMS_TO_VIEW);
+  currentDisplay = selected.mode;
+  return selected.items;
 };
 </script>
 

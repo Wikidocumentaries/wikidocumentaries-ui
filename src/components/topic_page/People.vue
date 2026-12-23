@@ -9,25 +9,19 @@
       </ToolbarMenu>
     </div>
     <div class="intro">{{ $t('topic_page.People.intro') }}</div>
-    <div v-if="gallery" class="gallery">
-      <router-link tag="div" v-for="item in results" :key="item.id" :to="getItemURL(item.person.value)" class="gallery-item">
-        <img v-if="item.image" :src="getImageLink(item.image)" class="gallery-image"/>
-        <div v-else class="noimage"></div>
-        <div :class="(item.image ? 'thumb-image-info' : 'thumb-image-info-plain')">
+    <TopicResults :items="results" :mode="gallery ? 0 : 1" entity-key="person" :item-url="getItemURL" :image-url="getImageLink" placeholder>
+        <template slot="gallery" slot-scope="{ item }">
+          <div :class="(item.image ? 'thumb-image-info' : 'thumb-image-info-plain')">
           <div v-if="item.inLabel" class="thumb-credit disappearing over">{{ item.inLabel }}</div>
           <div v-else class="thumb-credit disappearing over">{{ item.outLabel }}</div>
           <div class="gallery-title">{{ item.person.label }}</div>
           <div class="thumb-credit appearing">{{ item.nationality }} {{ item.professionLabel }} <span v-if="item.playpositionLabel"> ({{ item.playpositionLabel }})</span> {{ item.p }} {{ item.birth_year }}–{{ item.death_year }}</div>
         </div>
-      </router-link>
-    </div>
-    <div v-else class="list">
-      <div v-for="item in results" :key="item.id" class="listrow">
-        <a :href="getItemURL(item.person.value)" >
+        </template>
+        <template slot="list" slot-scope="{ item }">
           <span v-if="item.inLabel">{{ item.inLabel }} </span><b>{{ item.person.label }}</b><span v-if="item.outLabel && !item.inLabel"><i> {{ item.outLabel }}</i></span><span v-if="item.professionLabel">, {{ item.professionLabel }}</span> <span v-if="item.playpositionLabel"> ({{ item.playpositionLabel }})</span> <span v-if="item.birth_year || item.death_year">({{ item.birth_year }}–{{ item.death_year }})</span>
-        </a>
-      </div>
-    </div>
+        </template>
+      </TopicResults>
     <div v-if="wikidocumentaries.wikidata.instance_of.id == 'Q5'">
     <div class="toolbar">
       <h1 class="header-title">{{ $t('topic_page.Familytree.headerTitle') }}</h1>
@@ -41,9 +35,10 @@
 </template>
 
 <script>
+import TopicResults from "@/components/topic_page/TopicResults";
 
 import ToolbarMenu from '@/components/menu/ToolbarMenu'
-import {sortResults} from '@/common/utils'
+import { selectTopicResults } from "@/common/topicResults";
 import axios from 'axios'
 import wdk from 'wikidata-sdk'
 import DisplayMenu from '@/components/menu/DisplayMenu'
@@ -70,6 +65,7 @@ let fullResults, currentSort, currentDisplay;
 export default {
     name: 'People',
     components: {
+    TopicResults,
         ToolbarMenu,
 				DisplayMenu
     },
@@ -231,7 +227,7 @@ GROUP BY ?person ?personLabel ?sexLabel
             return "/" + value + "?language=" + this.$i18n.locale;
         },
         getImageLink(value) {
-            return value.replace(/\s/g, _) + '?width=500';
+            return value.replace(/\s/g, "_") + '?width=500';
         }
     }
 }
@@ -241,14 +237,9 @@ const selectResults = (lcl) => {
 	if (currentSort[0].includes("birth_year")) filteredResults = filteredResults.filter(x => x.birth_year);
 	if (currentSort[0].includes("death_year")) filteredResults = filteredResults.filter(x => x.death_year);
 	if (currentSort[0].includes("lastnameLabel")) filteredResults = filteredResults.filter(x => x.lastnameLabel);
-	if (currentDisplay === DISPLAY_ACTIONS.GALLERY) {
-		if (filteredResults.find(x => x.image)) { // If GALLERY and at least one image
-			filteredResults = filteredResults.filter(x => x.image); // select only results with an image
-		} else {
-			currentDisplay = DISPLAY_ACTIONS.LIST; // GALLERY with no images => change to LIST
-		}
-	}
-	return filteredResults.sort(sortResults(currentSort, lcl)).slice(0,MAX_ITEMS_TO_VIEW);
+	const selected = selectTopicResults(filteredResults, currentSort, currentDisplay, lcl, MAX_ITEMS_TO_VIEW);
+  currentDisplay = selected.mode;
+  return selected.items;
 }
 
 </script>

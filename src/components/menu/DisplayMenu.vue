@@ -7,32 +7,34 @@
 <script>
 
 import ToolbarMenu from '@/components/menu/ToolbarMenu'
-
-const MENU_ACTIONS = {
-    GALLERY: 0,
-    LIST: 1
-}
+import { VIEW_MODES } from '@/common/viewModes'
 
 export default {
     name: 'DisplayMenu',
     props: {
-      doDisplayChange: Function
+      doDisplayChange: Function,
+      map: { type: Boolean, default: false }
     },
-    data () {
-        return {
-            toolbarActionMenuItems: [
+    computed: {
+        toolbarActionMenuItems () {
+            const items = [
                 {
-                    id: MENU_ACTIONS.GALLERY,
+                    id: VIEW_MODES.GALLERY,
                     text: 'topic_page.Works.displayMenuOptionGallery'
                 },
                 {
-                    id: MENU_ACTIONS.LIST,
+                    id: VIEW_MODES.LIST,
                     text: 'topic_page.Works.displayMenuOptionList'
                 }
-            ],
-        };
-    },
-    computed: {
+            ]
+            if (this.map) {
+                items.push({
+                    id: VIEW_MODES.MAP,
+                    text: 'topic_page.Works.displayMenuOptionMap'
+                })
+            }
+            return items
+        }
     },
     components: {
         ToolbarMenu,

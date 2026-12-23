@@ -4,6 +4,17 @@
 
 For more info, see the project page: https://wikidocumentaries.wmcloud.org
 
+Image-grid thumbnails use browser-native lazy loading. Image metadata is still
+requested when a topic opens because other topic-page features use it too.
+
+Topic sections use `TopicResults` for their gallery and list layouts, supplying
+section-specific content through scoped slots. Map-enabled sections also use
+`TopicResultsMap`, providing their own popup content and bounds padding. Sections
+own their queries, sort choices, filters and limits; `selectTopicResults` applies
+the shared sorting and image-based gallery fallback. Display modes are defined in
+`src/common/viewModes.js`; the shared display menu offers the map option only to
+sections that support it.
+
 
 ## Build Setup
 

@@ -12,6 +12,7 @@
           :src="[item.thumbURL ? item.thumbURL : placeholder]"
           class="thumb-image"
           :alt="item.title"
+          loading="lazy"
         >
         <div class="thumb-image-info">
           <div v-for="title in item.title" :key="title.id" class="thumb-title">{{ title }}</div>
