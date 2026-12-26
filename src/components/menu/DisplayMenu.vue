@@ -13,7 +13,8 @@ export default {
     name: 'DisplayMenu',
     props: {
       doDisplayChange: Function,
-      map: { type: Boolean, default: false }
+      map: { type: Boolean, default: false },
+      cardGrid: { type: Boolean, default: false }
     },
     computed: {
         toolbarActionMenuItems () {
@@ -31,6 +32,12 @@ export default {
                 items.push({
                     id: VIEW_MODES.MAP,
                     text: 'topic_page.Works.displayMenuOptionMap'
+                })
+            }
+            if (this.cardGrid) {
+                items.push({
+                    id: VIEW_MODES.CARD_GRID,
+                    text: 'LivingHeritage.cardGrid'
                 })
             }
             return items

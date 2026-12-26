@@ -20,7 +20,7 @@
           v-model="topicInputValue"
           type="text"
         >
-        <router-link class="drop-option" v-for="(topic) in topics" :key="topic.wikidata" :to="topic.wikidocumentarieslink">
+        <router-link class="drop-option" v-for="(topic) in topics" :key="topic.wikidata" :to="contextUrl(topic.wikidocumentarieslink)">
           <span class="topic-title">{{ topic.wikipage }}</span>
           <br>
           <span class="topic-summary">{{ getSummary(topic) }}</span>
@@ -33,6 +33,7 @@
 <script>
 import debounce from "debounce";
 import jsonp from "jsonp";
+import { withPortalContext } from '@/common/portalNavigation'
 
 export default {
   name: "Dataselect",
@@ -55,6 +56,9 @@ export default {
     this.debounceFindTopics = debounce(this.findTopics, 500);
   },
   methods: {
+    contextUrl(path) {
+      return withPortalContext(path, this.$route);
+    },
     showMenu() {
       this.shouldShowMenu = true;
     },

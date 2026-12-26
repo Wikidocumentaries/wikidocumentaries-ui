@@ -17,6 +17,7 @@
 </template>
 
 <script>
+import { withPortalContext } from '@/common/portalNavigation'
 import HeaderLink from "@/components/HeaderLink";
 import maplibregl from 'maplibre-gl'
 import { createBaseMapStyle } from '@/common/baseMapStyle'
@@ -153,7 +154,7 @@ export default {
       this.$router.push({ target })
     },
     getItemURL (value) {
-      return '/' + value + '?language=' + this.$i18n.locale
+      return withPortalContext('/' + value + '?language=' + this.$i18n.locale, this.$route)
     },
     getImageLink (value) {
       return value.replace(/\s/g, _) + '?width=500'

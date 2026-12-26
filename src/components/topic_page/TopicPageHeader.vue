@@ -37,6 +37,7 @@
 </template>
 
 <script>
+import { withPortalContext } from '@/common/portalNavigation'
 export default {
     name: 'TopicPageHeader',
     props: {
@@ -93,7 +94,7 @@ export default {
             for (var index in statements) {
                 if (statements[index].id == 'P237') {
                     coaartid = statements[index].values[0].id;
-                    return "/" + coaartid + "?language=" + this.$i18n.locale;
+                    return withPortalContext("/" + coaartid + "?language=" + this.$i18n.locale, this.$route);
                 }
             }
         },
