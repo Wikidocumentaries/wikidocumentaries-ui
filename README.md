@@ -29,21 +29,35 @@ progressively. List, Gallery and Card grid views are available. Cards include
 available collection details. Gallery and Card grid images show Commons
 attribution when attribution metadata is available.
 
+Complete results and available image metadata are cached in the browser tab
+to speed up return visits. Use Refresh to fetch updated results. Failed or
+incomplete results are not cached, so a load interrupted by navigation starts
+again. The cache is limited and may evict entries when storage fills. Closing
+the tab ends its session.
+
 The directories and collection pages use the topic toolbar and shared List and
 Gallery layouts. The toolbar search filters the loaded results, sorting orders
 them alphabetically or in reverse, Show more reveals the next batch, and Show
 all reveals all matching results. Inventory directory country groups use
 responsive columns in List view.
 Inventory directory country groups and their contents are sorted separately.
-Locations are grouped by unambiguous administrative paths to sovereign states;
-unclassified or ambiguous places remain separate. UNESCO results can be grouped
-by UNESCO list, inscription country or recorded inscription year. Individual
+Locations are grouped by unambiguous administrative paths under Sovereign states.
+The directory flows across rows, and a caret expands available subdivisions.
+Wikidata's states with limited recognition are listed separately. Other areas
+are grouped by their direct
+Wikidata instance-of statements into continents, historical, cultural and
+geographical areas; an area can appear in more than one group. Unmatched areas
+remain under Other or unclear. Country pages include heritage associated with
+the listed subdivisions. UNESCO results can be grouped by UNESCO list,
+inscription country or recorded inscription year. Individual
 inventory and location pages open in Card grid; the directories and UNESCO page
 open in List view.
 Location, inventory and UNESCO collection lists show names,
 descriptions and recorded countries; Card grid retains fuller collection details.
 List entries show available square thumbnails and include a Wikidata link that
-opens in a new tab.
+opens in a new tab. The locations directory does not display location images.
+The monochrome Wikidata icon is adapted from [Wikidata.svg on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Wikidata.svg),
+which is public domain and subject to Wikimedia trademark policy.
 For UNESCO lists, countries come only from the UNESCO inscription qualifiers.
 
 Links from a collection keep its portal context on topic pages; the navigation

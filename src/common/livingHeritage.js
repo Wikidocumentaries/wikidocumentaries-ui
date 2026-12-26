@@ -186,12 +186,19 @@ function parentState (id, entities) {
     visited.add(current)
     const entity = entities[current]
     if (!entity || entity.missing !== undefined) return { unavailable: true }
-    if (entityIds(entity, 'P31').includes('Q3624078')) return { id: current }
-    const parents = entityIds(entity, 'P131')
-    if (parents.length !== 1 || entityIds(entity, 'P17').length > 1) break
-    current = parents[0]
+    const types = entityIds(entity, 'P31')
+    if (types.includes('Q10711424')) return { id: current, limited: true }
+    if (types.includes('Q3624078')) return { id: current, limited: false }
+    current = administrativeParent(entity)
   }
   return {}
+}
+
+function administrativeParent (entity) {
+  const parents = entityIds(entity, 'P131')
+  const countries = entityIds(entity, 'P17')
+  const danishRealm = parents[0] === 'Q756617' && countries.every(id => ['Q35', 'Q756617'].includes(id))
+  return parents.length === 1 && (countries.length <= 1 || danishRealm) ? parents[0] : null
 }
 
 export function groupByValues (items, valuesFor, missingLabel) {
@@ -214,8 +221,11 @@ export function groupByValues (items, valuesFor, missingLabel) {
   ]
 }
 
-export async function loadLocations (language, signal, onProgress) {
-  const { ids, warnings } = await queryIds(locationPatterns('?place'), '?place', signal)
+export async function loadLocations (language, signal, onProgress, within) {
+  if (within && !validItemId(within)) throw new Error('Invalid place identifier')
+  const patterns = locationPatterns('?place')
+    .map(pattern => within ? `${pattern} ?place wdt:P131* wd:${within}.` : pattern)
+  const { ids, warnings } = await queryIds(patterns, '?place', signal)
   const items = []
   const entities = await fetchEntities(ids, 'labels|descriptions|claims', signal, batch => {
     Object.keys(batch).filter(validItemId).forEach(id => {
@@ -224,6 +234,7 @@ export async function loadLocations (language, signal, onProgress) {
         id,
         label: nameFor(batch[id], language, id),
         description: (localizedValue(batch[id] && batch[id].descriptions, language) || {}).value || '',
+        areaTypes: entityIds(batch[id], 'P31'),
         imageFile: '',
         groupingPending: true
       })
@@ -235,10 +246,10 @@ export async function loadLocations (language, signal, onProgress) {
   let pending = Object.values(entities)
   while (pending.length) {
     const parents = [...new Set(pending.flatMap(entity => {
-      if (entity.missing !== undefined || entityIds(entity, 'P31').includes('Q3624078') ||
-          entityIds(entity, 'P17').length > 1) return []
-      const ids = entityIds(entity, 'P131')
-      return ids.length === 1 && !visited.has(ids[0]) ? ids : []
+      const types = entityIds(entity, 'P31')
+      if (entity.missing !== undefined || types.includes('Q3624078') || types.includes('Q10711424')) return []
+      const parent = administrativeParent(entity)
+      return parent && !visited.has(parent) ? [parent] : []
     }))]
     if (!parents.length) break
     parents.forEach(id => visited.add(id))
@@ -250,18 +261,11 @@ export async function loadLocations (language, signal, onProgress) {
   }
   items.forEach(item => {
     const state = parentState(item.id, entities)
-    item.state = state.id ? { id: state.id, label: nameFor(entities[state.id], language, state.id) } : null
+    item.state = state.id ? { id: state.id, label: nameFor(entities[state.id], language, state.id), limited: state.limited } : null
     item.classificationUnavailable = !!state.unavailable
     item.groupingPending = false
   })
   return { items, warnings }
-}
-
-export async function loadImageFiles (ids, signal) {
-  const entities = await fetchEntities(ids.filter(validItemId), 'claims', signal)
-  return Object.fromEntries(ids.map(id => [id,
-    bestValues(entities[id], 'P18').find(value => typeof value === 'string' && value.trim()) || ''
-  ]))
 }
 
 export async function loadInventories (language, signal, onProgress) {
@@ -285,17 +289,35 @@ export async function loadInventories (language, signal, onProgress) {
   })
   const countryIds = [...new Set(items.flatMap(item => item.countries))]
   const countries = await fetchEntities(countryIds, 'labels', signal)
+  countryIds.filter(id => countries[id].missing !== undefined)
+    .forEach(id => warnings.push(`Details for ${id} are unavailable; country labels may be incomplete.`))
   const names = Object.fromEntries(countryIds.map(id => [id, nameFor(countries[id], language, id)]))
   return { items, groups: groupInventories(items, names), warnings }
 }
 
 export async function loadCollection (kind, id, language, signal, onProgress) {
   let patterns
-  if (kind === 'location' && validItemId(id)) patterns = locationPatterns(`wd:${id}`)
-  else if (kind === 'inventory' && validItemId(id)) patterns = [inventoryPattern(`wd:${id}`)]
+  let locationWarnings = []
+  if (kind === 'location' && validItemId(id)) {
+    let placeIds = [id]
+    try {
+      const locations = await loadLocations(language, signal, undefined, id)
+      placeIds = [...new Set([id, ...locations.items.filter(item => item.state && item.state.id === id).map(item => item.id)])]
+      locationWarnings = locations.warnings
+    } catch (error) {
+      if (error.name === 'AbortError') throw error
+      locationWarnings = [`Subdivision lookup failed: ${error.message}. Results may be incomplete.`]
+    }
+    patterns = []
+    for (let offset = 0; offset < placeIds.length; offset += 40) {
+      const values = placeIds.slice(offset, offset + 40).map(placeId => `wd:${placeId}`).join(' ')
+      patterns.push(...locationPatterns('?place').map(pattern => `VALUES ?place { ${values} } ${pattern}`))
+    }
+  } else if (kind === 'inventory' && validItemId(id)) patterns = [inventoryPattern(`wd:${id}`)]
   else if (kind === 'unesco') patterns = ['?item wdt:P3259/wdt:P361 wd:Q4435332.']
   else throw new Error('Invalid collection')
   const { ids, warnings } = await queryIds(patterns, '?item', signal)
+  warnings.unshift(...locationWarnings)
   const preliminary = []
   const entities = await fetchEntities(ids, 'labels|descriptions|claims', signal, batch => {
     Object.keys(batch).filter(validItemId).forEach(itemId => {
@@ -332,6 +354,8 @@ export async function loadCollection (kind, id, language, signal, onProgress) {
     fetchEntities(relatedIds, 'labels', signal),
     fetchEntities(inventoryIds, 'claims', signal)
   ])
+  relatedIds.filter(relatedId => related[relatedId].missing !== undefined)
+    .forEach(relatedId => warnings.push(`Details for ${relatedId} are unavailable; labels may be incomplete.`))
   inventoryIds.filter(inventoryId => inventories[inventoryId].missing !== undefined)
     .forEach(inventoryId => warnings.push(`Details for ${inventoryId} are unavailable; UNESCO inscription countries may be incomplete.`))
   const items = ids.map(itemId => {

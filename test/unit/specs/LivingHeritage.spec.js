@@ -1,9 +1,11 @@
 import Vue from 'vue'
-import { groupInventories, loadCollection, loadInventories, loadLocations, locationPatterns } from '@/common/livingHeritage'
+import * as heritage from '@/common/livingHeritage'
+import { readHeritageCache, writeHeritageCache } from '@/common/livingHeritageCache'
 import { portalArticleHtml, portalReturnPath, withPortalContext } from '@/common/portalNavigation'
 import Portal from '@/components/portal/LivingHeritagePortal'
 import ImageCredit from '@/components/portal/ImageCredit'
 
+const { groupInventories, loadCollection, loadInventories, loadLocations, locationPatterns } = heritage
 const entity = (id, label, claims = {}) => ({ id, labels: { en: { language: 'en', value: label } }, claims })
 const claim = (value, extra = {}) => ({
   rank: 'normal',
@@ -37,6 +39,210 @@ describe('living heritage portal', () => {
     else delete Vue.options.components.RouterLink
   })
   afterEach(() => { delete global.fetch })
+
+  describe('tab-session cache', () => {
+    const item = { id: 'Q1', label: 'Practice', imageFile: 'Example.jpg', inventories: [], places: [] }
+    const image = { url: 'https://example.org/image.jpg', source: 'https://commons.wikimedia.org/wiki/File:Example.jpg', author: 'Creator', license: 'CC BY-SA' }
+    const result = () => ({ items: [item], label: 'Collection', warnings: [] })
+    const settle = async () => {
+      await new Promise(resolve => setTimeout(resolve, 0))
+      await Vue.nextTick()
+    }
+    const mountPortal = (page = 'inventory', id = 'Q2', language = 'en') => new (Vue.extend(Portal))({
+      components: { MainToolbar: { render: h => h('div') } },
+      methods: { loadCover () {} },
+      beforeCreate () {
+        this.$i18n = { locale: 'en' }
+        this.$route = { meta: { heritagePage: page }, query: { language }, params: { id }, fullPath: `/${page}/${id}?language=${language}` }
+      }
+    }).$mount()
+
+    beforeEach(() => {
+      Object.keys(window.sessionStorage).filter(key => key.startsWith('living-heritage-v1:'))
+        .forEach(key => window.sessionStorage.removeItem(key))
+    })
+    afterEach(() => {
+      jest.restoreAllMocks()
+      Object.keys(window.sessionStorage).filter(key => key.startsWith('living-heritage-v1:'))
+        .forEach(key => window.sessionStorage.removeItem(key))
+    })
+
+    it('reuses results and images across component recreation, with separate page, id and language keys', async () => {
+      const collections = jest.spyOn(heritage, 'loadCollection').mockImplementation(async () => result())
+      const images = jest.spyOn(heritage, 'loadImages').mockResolvedValue({ 'Example.jpg': image })
+      let vm = mountPortal()
+      await settle()
+      expect(collections).toHaveBeenCalledTimes(1)
+      expect(images).toHaveBeenCalledTimes(1)
+      vm.$destroy()
+
+      vm = mountPortal()
+      await settle()
+      expect(vm.cached).toBe(true)
+      expect(vm.images['Example.jpg']).toEqual(image)
+      expect(collections).toHaveBeenCalledTimes(1)
+      expect(images).toHaveBeenCalledTimes(1)
+      const refresh = vm.$el.querySelector('.toolbar .refresh-control')
+      expect(refresh.getAttribute('aria-label')).toBe('LivingHeritage.refresh')
+      refresh.click()
+      await settle()
+      expect(vm.cached).toBe(false)
+      expect(collections).toHaveBeenCalledTimes(2)
+      vm.$destroy()
+
+      for (const [page, id, language] of [['inventory', 'Q2', 'fi'], ['inventory', 'Q3', 'en'], ['unesco', 'Q2', 'en']]) {
+        vm = mountPortal(page, id, language)
+        await settle()
+        expect(vm.cached).toBe(false)
+        vm.$destroy()
+      }
+      expect(collections).toHaveBeenCalledTimes(5)
+    })
+
+    it('does not cache warnings, failures or requests completed after destruction', async () => {
+      const locations = jest.spyOn(heritage, 'loadLocations')
+        .mockResolvedValueOnce({ items: [], warnings: ['Incomplete'] })
+        .mockRejectedValueOnce(new Error('Offline'))
+        .mockResolvedValueOnce({ items: [], warnings: [] })
+      let vm = mountPortal('locations', '')
+      await settle()
+      expect(vm.warnings).toEqual(['Incomplete'])
+      vm.$destroy()
+      vm = mountPortal('locations', '')
+      await settle()
+      expect(vm.error).toBe('Offline')
+      vm.$el.querySelector('.portal-error button').click()
+      await settle()
+      expect(vm.error).toBe('')
+      expect(locations).toHaveBeenCalledTimes(3)
+      vm.$destroy()
+      vm = mountPortal('locations', '')
+      await settle()
+      expect(vm.cached).toBe(true)
+      expect(locations).toHaveBeenCalledTimes(3)
+      vm.$destroy()
+
+      let finish
+      const collections = jest.spyOn(heritage, 'loadCollection')
+        .mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+        .mockImplementationOnce(async () => result())
+      jest.spyOn(heritage, 'loadImages').mockResolvedValue({ 'Example.jpg': image })
+      vm = mountPortal()
+      vm.$destroy()
+      finish(result())
+      await settle()
+      vm = mountPortal()
+      await settle()
+      expect(vm.cached).toBe(false)
+      expect(collections).toHaveBeenCalledTimes(2)
+      vm.$destroy()
+    })
+
+    it('continues loading and reports storage failures when the cache is unavailable', async () => {
+      const collections = jest.spyOn(heritage, 'loadCollection').mockImplementation(async () => result())
+      jest.spyOn(heritage, 'loadImages').mockResolvedValue({ 'Example.jpg': image })
+      const warning = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const storage = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new DOMException('Storage unavailable', 'QuotaExceededError')
+      })
+      let vm = mountPortal()
+      await settle()
+      expect(vm.items[0].label).toBe('Practice')
+      expect(vm.error).toBe('')
+      expect(warning).toHaveBeenCalled()
+      vm.$destroy()
+      storage.mockRestore()
+      vm = mountPortal()
+      await settle()
+      expect(collections).toHaveBeenCalledTimes(2)
+      vm.$destroy()
+    })
+
+    it('discards malformed entries and bounds cache entries without touching other storage', async () => {
+      const collections = jest.spyOn(heritage, 'loadCollection').mockImplementation(async () => result())
+      jest.spyOn(heritage, 'loadImages').mockResolvedValue({ 'Example.jpg': image })
+      const warning = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const key = `living-heritage-v1:page:${JSON.stringify(['inventory', 'Q2', 'en'])}`
+      window.sessionStorage.setItem(key, '{invalid')
+      const vm = mountPortal()
+      await settle()
+      expect(collections).toHaveBeenCalledTimes(1)
+      expect(warning).toHaveBeenCalled()
+      expect(vm.error).toBe('')
+      vm.$destroy()
+
+      window.sessionStorage.setItem('unrelated-test-key', 'keep')
+      for (let index = 0; index < 13; index++) writeHeritageCache(`test:${index}`, { index })
+      expect(Object.keys(window.sessionStorage).filter(entry => entry.startsWith('living-heritage-v1:'))).toHaveLength(12)
+      expect(readHeritageCache('test:12')).toEqual({ index: 12 })
+      expect(window.sessionStorage.getItem('unrelated-test-key')).toBe('keep')
+      window.sessionStorage.removeItem('unrelated-test-key')
+    })
+
+    it('does not let an older request overwrite refreshed results', async () => {
+      let finish
+      jest.spyOn(heritage, 'loadCollection')
+        .mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+        .mockResolvedValueOnce({ ...result(), label: 'Refreshed' })
+      jest.spyOn(heritage, 'loadImages').mockResolvedValue({ 'Example.jpg': image })
+      let vm = mountPortal()
+      await vm.refresh()
+      finish({ ...result(), label: 'Outdated' })
+      await settle()
+      expect(vm.collectionLabel).toBe('Refreshed')
+      vm.$destroy()
+      vm = mountPortal()
+      await settle()
+      expect(vm.cached).toBe(true)
+      expect(vm.collectionLabel).toBe('Refreshed')
+      vm.$destroy()
+    })
+
+    it('disables the refresh icon while results load', async () => {
+      let finish
+      const collections = jest.spyOn(heritage, 'loadCollection')
+        .mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+        .mockImplementationOnce(async () => result())
+      jest.spyOn(heritage, 'loadImages').mockResolvedValue({ 'Example.jpg': image })
+      const vm = mountPortal()
+      const refresh = vm.$el.querySelector('.toolbar .refresh-control')
+      expect(refresh.disabled).toBe(true)
+      refresh.click()
+      expect(collections).toHaveBeenCalledTimes(1)
+      finish(result())
+      await settle()
+      expect(refresh.disabled).toBe(false)
+      refresh.click()
+      await settle()
+      expect(collections).toHaveBeenCalledTimes(2)
+      vm.$destroy()
+    })
+
+    it('reuses successful cover metadata but retries missing cover metadata', async () => {
+      const images = jest.spyOn(heritage, 'loadImages')
+      const mountHome = () => new (Vue.extend(Portal))({
+        components: { MainToolbar: { render: h => h('div') } },
+        methods: { load () {} },
+        beforeCreate () {
+          this.$i18n = { locale: 'en' }
+          this.$route = { meta: { heritagePage: 'home' }, query: {}, params: {}, fullPath: '/' }
+        }
+      }).$mount()
+      images.mockImplementation(async files => Object.fromEntries(files
+        .filter(file => !file.startsWith('Lavash'))
+        .map(file => [file, image])))
+      let vm = mountHome()
+      await settle()
+      expect(vm.cover).toEqual(image)
+      expect(vm.coverError).toContain('unavailable')
+      vm.$destroy()
+      vm = mountHome()
+      await settle()
+      expect(images).toHaveBeenCalledTimes(2)
+      expect(images.mock.calls[1][0]).toEqual(['Lavash Bakers (1).jpg'])
+      vm.$destroy()
+    })
+  })
 
   it('shows image attribution in an expandable, linked credit', () => {
     const image = { source: 'https://commons.wikimedia.org/wiki/File:Example.jpg', author: 'Creator', license: 'CC BY-SA 4.0' }
@@ -156,6 +362,9 @@ describe('living heritage portal', () => {
     expect(wikidataLink.getAttribute('target')).toBe('_blank')
     expect(wikidataLink.getAttribute('rel')).toBe('noopener noreferrer')
     expect(wikidataLink.getAttribute('aria-label')).toBe('LivingHeritage.viewWikidata: Practice')
+    expect(wikidataLink.getAttribute('title')).toBe('LivingHeritage.viewWikidata')
+    expect(wikidataLink.querySelector('svg').getAttribute('fill')).toBe('currentColor')
+    expect(wikidataLink.querySelector('svg').getAttribute('aria-hidden')).toBe('true')
     expect(row.querySelector('a a')).toBeNull()
     if (page === 'inventories') expect(vm.$el.querySelector('.listing-group h3').textContent).toBe('Finland')
     vm.$el.querySelectorAll('.toolbar-item-a')[1].click()
@@ -199,13 +408,13 @@ describe('living heritage portal', () => {
     let row = findRow('Practice')
     expect(row.querySelectorAll('a')).toHaveLength(4)
     const text = element => element.textContent.replace(/\s+/g, ' ').trim()
-    expect(text(row)).toBe('Practice A tradition. Finland, Sweden LivingHeritage.viewWikidata ↗')
+    expect(text(row)).toBe('Practice A tradition. Finland, Sweden')
     expect(row.querySelector('a[href="https://example.org/source"]')).toBeNull()
     expect(row.querySelector('a[href^="/heritage-location/Q33"]')).not.toBeNull()
     expect(row.querySelector('i').textContent.replace(/\s+/g, ' ').trim()).toBe('Finland, Sweden')
-    expect(text(findRow('No country'))).toBe('No country Already complete. LivingHeritage.viewWikidata ↗')
-    expect(text(findRow('No description'))).toBe('No description Finland LivingHeritage.viewWikidata ↗')
-    expect(text(findRow('Exclamation'))).toBe('Exclamation A tradition! LivingHeritage.viewWikidata ↗')
+    expect(text(findRow('No country'))).toBe('No country Already complete.')
+    expect(text(findRow('No description'))).toBe('No description Finland')
+    expect(text(findRow('Exclamation'))).toBe('Exclamation A tradition!')
     vm.mode = 'grid'
     await Vue.nextTick()
     row = [...vm.$el.querySelectorAll('.heritage-card')].find(card => card.querySelector('h4').textContent === 'Practice')
@@ -215,7 +424,10 @@ describe('living heritage portal', () => {
     expect(row.querySelector('a[href^="/heritage-topic/Q44"]')).not.toBeNull()
     expect(row.querySelector('.heritage-card-image')).toBeNull()
     expect(row.querySelector('.heritage-card-body h4').textContent).toBe('Practice')
-    expect(row.querySelector('a[href="https://www.wikidata.org/wiki/Q1"]')).not.toBeNull()
+    const wikidataLink = row.querySelector('a[href="https://www.wikidata.org/wiki/Q1"]')
+    expect(wikidataLink.getAttribute('aria-label')).toBe('LivingHeritage.viewWikidata: Practice')
+    expect(wikidataLink.getAttribute('target')).toBe('_blank')
+    expect(wikidataLink.querySelector('svg').getAttribute('fill')).toBe('currentColor')
     vm.$destroy()
   })
 
@@ -390,7 +602,7 @@ describe('living heritage portal', () => {
     vm.loading = true
     await Vue.nextTick()
     expect(vm.filteredGroups.map(group => [group.label, group.items.map(item => item.label)])).toEqual([
-      ['Finland', ['Town']], ['LivingHeritage.otherPlaces', ['Other']],
+      ['Finland', ['Town']], ['LivingHeritage.unclassifiedAreas', ['Other']],
       ['LivingHeritage.classificationUnavailable', ['Unknown']], ['LivingHeritage.groupingPending', ['Loading']]
     ])
     vm.search = 'finland'
@@ -403,6 +615,138 @@ describe('living heritage portal', () => {
       label: 'LivingHeritage.classificationUnavailable',
       items: expect.arrayContaining([expect.objectContaining({ label: 'Loading' }), expect.objectContaining({ label: 'Unknown' })])
     }))
+    vm.$destroy()
+  })
+
+  it('links country headings and collapses subdivisions, with limited-recognition areas separate', async () => {
+    const vm = new (Vue.extend(Portal))({
+      components: { MainToolbar: { render: h => h('div') } },
+      methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
+      beforeCreate () {
+        this.$i18n = { locale: 'en' }
+        this.$route = { meta: { heritagePage: 'locations' }, query: {}, params: {}, fullPath: '/locations' }
+      }
+    }).$mount()
+    vm.items = [
+      { id: 'Q31', label: 'Belgium', state: { id: 'Q31', label: 'Belgium', limited: false } },
+      { id: 'Q239', label: 'Brussels', state: { id: 'Q31', label: 'Belgium', limited: false } },
+      { id: 'Q9337', label: 'Flanders', state: { id: 'Q31', label: 'Belgium', limited: false } },
+      { id: 'Q223', label: 'Greenland', state: { id: 'Q756617', label: 'Kingdom of Denmark', limited: false } },
+      { id: 'Q1246', label: 'Kosovo', state: { id: 'Q1246', label: 'Kosovo', limited: true } },
+      { id: 'Q219060', label: 'Palestine', state: { id: 'Q219060', label: 'Palestine', limited: true } },
+      { id: 'Q42', label: 'Other area', state: null }
+    ]
+    await Vue.nextTick()
+    const groups = [...vm.$el.querySelectorAll('.listing-group')]
+    expect(groups.map(group => group.textContent)).toEqual([
+      expect.stringContaining('Belgium'), expect.stringContaining('Greenland'),
+      expect.stringContaining('Kosovo'), expect.stringContaining('Palestine'), expect.stringContaining('Other area')
+    ])
+    expect(groups[0].querySelector('h4 a').getAttribute('href')).toContain('/heritage-location/Q31?')
+    const subdivisions = groups[0].querySelector('details')
+    expect(subdivisions.open).toBe(false)
+    const caret = subdivisions.querySelector('summary')
+    expect(caret.getAttribute('title')).toBe('LivingHeritage.subdivisions')
+    expect(caret.getAttribute('aria-label')).toBe('LivingHeritage.subdivisions: Belgium')
+    caret.click()
+    expect(subdivisions.open).toBe(true)
+    caret.click()
+    expect(subdivisions.open).toBe(false)
+    expect(subdivisions.textContent).toContain('Brussels')
+    expect(subdivisions.textContent).toContain('Flanders')
+    expect(subdivisions.textContent).not.toContain('Belgium')
+    expect(groups[1].querySelector('h4 a').getAttribute('href')).toContain('/heritage-location/Q756617?')
+    expect(groups[1].querySelector('details').textContent).toContain('Greenland')
+    expect([...vm.$el.querySelectorAll('.location-section-heading')].map(heading => heading.textContent)).toEqual([
+      'LivingHeritage.sovereignStates', 'LivingHeritage.limitedRecognition'
+    ])
+    expect(groups[2].querySelector('h4 a[href^="/heritage-location/Q1246"]')).not.toBeNull()
+    expect(groups[3].querySelector('h4 a[href^="/heritage-location/Q219060"]')).not.toBeNull()
+    expect(groups[4].textContent).toContain('LivingHeritage.unclassifiedAreas')
+    expect(groups[4].querySelector('h3').textContent).toBe('LivingHeritage.unclassifiedAreas')
+    vm.search = 'flanders'
+    await Vue.nextTick()
+    expect(vm.$el.querySelector('.listing-group h4').textContent).toBe('Belgium')
+    expect(vm.$el.querySelector('details').textContent).toContain('Flanders')
+    expect(vm.$el.querySelector('details').open).toBe(true)
+    vm.$destroy()
+  })
+
+  it('groups other areas by recorded types, including overlaps and an unmatched group', async () => {
+    const vm = new (Vue.extend(Portal))({
+      components: { MainToolbar: { render: h => h('div') } },
+      methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
+      beforeCreate () {
+        this.$i18n = { locale: 'en' }
+        this.$route = { meta: { heritagePage: 'locations' }, query: {}, params: {}, fullPath: '/locations' }
+      }
+    }).$mount()
+    vm.items = [
+      { id: 'Q1', label: 'Africa', areaTypes: ['Q5107', 'Q82794'] },
+      { id: 'Q2', label: 'Ancient Egypt', areaTypes: ['Q3024240', 'Q1620908', 'Q3502482'] },
+      { id: 'Q3', label: 'Basque Country', areaTypes: ['Q3502482'] },
+      { id: 'Q4', label: 'Alpine region', areaTypes: ['Q82794'] },
+      { id: 'Q5', label: 'Unclear', areaTypes: [] },
+      { id: 'Q6', label: 'Country region', areaTypes: ['Q3502482'], state: { id: 'Q33', label: 'Finland' } },
+      { id: 'Q7', label: 'Unavailable', areaTypes: ['Q5107'], classificationUnavailable: true }
+    ]
+    await Vue.nextTick()
+    expect(vm.filteredGroups.map(group => [group.label, group.items.map(item => item.label)])).toEqual([
+      ['Finland', ['Country region']],
+      ['LivingHeritage.continents', ['Africa']],
+      ['LivingHeritage.historicalAreas', ['Ancient Egypt']],
+      ['LivingHeritage.culturalAreas', ['Ancient Egypt', 'Basque Country']],
+      ['LivingHeritage.geographicalAreas', ['Africa', 'Alpine region']],
+      ['LivingHeritage.unclassifiedAreas', ['Unclear']],
+      ['LivingHeritage.classificationUnavailable', ['Unavailable']]
+    ])
+    expect(vm.$el.querySelectorAll('.location-section-heading')).toHaveLength(1)
+    expect(vm.$el.querySelector('.location-section-heading').textContent).toBe('LivingHeritage.sovereignStates')
+    expect([...vm.$el.querySelectorAll('.location-special-group h3')].map(heading => heading.textContent)).toEqual([
+      'LivingHeritage.continents',
+      'LivingHeritage.historicalAreas',
+      'LivingHeritage.culturalAreas',
+      'LivingHeritage.geographicalAreas',
+      'LivingHeritage.unclassifiedAreas',
+      'LivingHeritage.classificationUnavailable'
+    ])
+    vm.search = 'otherPlaces'
+    await Vue.nextTick()
+    expect(vm.filteredGroups).toHaveLength(5)
+    vm.search = 'Africa'
+    await Vue.nextTick()
+    expect(vm.filteredGroups.map(group => group.label)).toEqual([
+      'LivingHeritage.continents', 'LivingHeritage.geographicalAreas'
+    ])
+    vm.$destroy()
+  })
+
+  it('paginates locations by country rather than hidden subdivisions', async () => {
+    const vm = new (Vue.extend(Portal))({
+      components: { MainToolbar: { render: h => h('div') } },
+      methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
+      beforeCreate () {
+        this.$i18n = { locale: 'en' }
+        this.$route = { meta: { heritagePage: 'locations' }, query: {}, params: {}, fullPath: '/locations' }
+      }
+    }).$mount()
+    vm.items = [
+      ...Array.from({ length: 30 }, (_, index) => ({
+        id: `Q${100 + index}`, label: `Subdivision ${index}`, state: { id: 'Q1', label: 'Country 00' }
+      })),
+      ...Array.from({ length: 24 }, (_, index) => ({
+        id: `Q${index + 2}`,
+        label: `Country ${String(index + 1).padStart(2, '0')}`,
+        state: { id: `Q${index + 2}`, label: `Country ${String(index + 1).padStart(2, '0')}` }
+      }))
+    ]
+    await Vue.nextTick()
+    expect(vm.filteredCount).toBe(25)
+    expect(vm.visibleGroups).toHaveLength(24)
+    expect(vm.visibleGroups[0].items).toHaveLength(30)
+    vm.showMore()
+    await Vue.nextTick()
+    expect(vm.visibleGroups).toHaveLength(25)
     vm.$destroy()
   })
 
@@ -584,6 +928,46 @@ describe('living heritage portal', () => {
     vm.$destroy()
   })
 
+  it.each(['list', 'gallery', 'grid'])('does not fetch or show location directory images in %s view', async mode => {
+    global.fetch = jest.fn()
+    const vm = new (Vue.extend(Portal))({
+      components: { MainToolbar: { render: h => h('div') } },
+      methods: { load () {}, loadCover () {} },
+      beforeCreate () {
+        this.$i18n = { locale: 'en' }
+        this.$route = { meta: { heritagePage: 'locations' }, query: {}, params: {}, fullPath: '/portals/living-heritage/locations' }
+      }
+    }).$mount()
+    vm.controller = new AbortController()
+    vm.items = [{ id: 'Q33', label: 'Finland', imageFile: 'Example.jpg' }]
+    vm.images = { 'Example.jpg': { url: 'https://example.org/image.jpg' } }
+    vm.mode = mode
+    await Vue.nextTick()
+    await vm.fetchVisibleImages()
+    expect(global.fetch).not.toHaveBeenCalled()
+    expect(vm.$el.querySelector('.listing-group img')).toBeNull()
+    expect(vm.$el.querySelector('.listing-group .image-credit')).toBeNull()
+    expect(vm.$el.querySelector('.listing-group').textContent).toContain('Finland')
+    vm.$destroy()
+  })
+
+  it('continues showing heritage item images on individual location pages', async () => {
+    const vm = new (Vue.extend(Portal))({
+      components: { MainToolbar: { render: h => h('div') } },
+      methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
+      beforeCreate () {
+        this.$i18n = { locale: 'en' }
+        this.$route = { meta: { heritagePage: 'location' }, query: {}, params: { id: 'Q33' }, fullPath: '/portals/living-heritage/locations/Q33' }
+      }
+    }).$mount()
+    vm.mode = 'list'
+    vm.items = [{ id: 'Q1', label: 'Practice', imageFile: 'Example.jpg', inventories: [], places: [] }]
+    vm.images = { 'Example.jpg': { url: 'https://example.org/image.jpg' } }
+    await Vue.nextTick()
+    expect(vm.$el.querySelector('.heritage-list-image img').getAttribute('src')).toBe('https://example.org/image.jpg')
+    vm.$destroy()
+  })
+
   it('keeps portal context in topic links and rejects external return locations', () => {
     const from = '/portals/living-heritage/inventories/Q113039042?language=en'
     const route = { meta: { heritageTopic: true }, query: { from } }
@@ -671,14 +1055,91 @@ describe('living heritage portal', () => {
     })
     const result = await loadLocations('en')
     const byId = Object.fromEntries(result.items.map(item => [item.id, item]))
-    expect(byId.Q1.state).toEqual({ id: 'Q1', label: 'State' })
-    expect(byId.Q2.state).toEqual({ id: 'Q1', label: 'State' })
+    expect(byId.Q1.state).toEqual({ id: 'Q1', label: 'State', limited: false })
+    expect(byId.Q2.state).toEqual({ id: 'Q1', label: 'State', limited: false })
     for (const id of ['Q3', 'Q4', 'Q6', 'Q7']) {
       expect(byId[id].state).toBeNull()
       expect(byId[id].classificationUnavailable).toBe(false)
     }
     expect(byId.Q5.classificationUnavailable).toBe(true)
     expect(result.warnings).toContain('Administrative details for Q99 are unavailable.')
+  })
+
+  it('classifies limited-recognition states and Greenland from Wikidata statements', async () => {
+    const entities = {
+      Q1246: entity('Q1246', 'Kosovo', { P31: [claim({ id: 'Q3624078' }), claim({ id: 'Q10711424' })] }),
+      Q219060: entity('Q219060', 'Palestine', { P31: [claim({ id: 'Q10711424' })] }),
+      Q223: entity('Q223', 'Greenland', {
+        P131: [claim({ id: 'Q756617' })], P17: [claim({ id: 'Q35' }), claim({ id: 'Q756617' })]
+      }),
+      Q756617: entity('Q756617', 'Kingdom of Denmark', { P31: [claim({ id: 'Q3624078' })] })
+    }
+    global.fetch = jest.fn(async url => {
+      const parsed = new URL(url)
+      if (parsed.hostname === 'query.wikidata.org') {
+        return response({ results: { bindings: ['Q1246', 'Q219060', 'Q223'].map(id => ({ place: { value: `http://www.wikidata.org/entity/${id}` } })) } })
+      }
+      const ids = parsed.searchParams.get('ids').split('|')
+      return response({ entities: Object.fromEntries(ids.filter(id => entities[id]).map(id => [id, entities[id]])) })
+    })
+    const result = await loadLocations('en')
+    const byId = Object.fromEntries(result.items.map(item => [item.id, item]))
+    expect(byId.Q1246.state).toEqual({ id: 'Q1246', label: 'Kosovo', limited: true })
+    expect(byId.Q1246.areaTypes).toContain('Q10711424')
+    expect(byId.Q219060.state).toEqual({ id: 'Q219060', label: 'Palestine', limited: true })
+    expect(byId.Q223.state).toEqual({ id: 'Q756617', label: 'Kingdom of Denmark', limited: false })
+  })
+
+  it('loads country heritage from listed subdivisions as well as the country', async () => {
+    const entities = {
+      Q31: entity('Q31', 'Belgium', { P31: [claim({ id: 'Q3624078' })] }),
+      Q239: entity('Q239', 'Brussels', { P131: [claim({ id: 'Q31' })] }),
+      Q9337: entity('Q9337', 'Flanders', { P131: [claim({ id: 'Q31' })] }),
+      Q9: entity('Q9', 'Other area'),
+      Q1: entity('Q1', 'Practice')
+    }
+    const itemQueries = []
+    global.fetch = jest.fn(async url => {
+      const parsed = new URL(url)
+      if (parsed.hostname === 'query.wikidata.org') {
+        const query = parsed.searchParams.get('query')
+        if (query.startsWith('SELECT DISTINCT ?place')) {
+          expect(query).toContain('?place wdt:P131* wd:Q31.')
+          return response({ results: { bindings: ['Q31', 'Q239', 'Q9337', 'Q9'].map(id => ({ place: { value: `http://www.wikidata.org/entity/${id}` } })) } })
+        }
+        itemQueries.push(query)
+        return response({ results: { bindings: [{ item: { value: 'http://www.wikidata.org/entity/Q1' } }] } })
+      }
+      const ids = parsed.searchParams.get('ids').split('|')
+      return response({ entities: Object.fromEntries(ids.filter(id => entities[id]).map(id => [id, entities[id]])) })
+    })
+    const result = await loadCollection('location', 'Q31', 'en')
+    expect(itemQueries).toHaveLength(4)
+    itemQueries.forEach(query => {
+      expect(query).toContain('VALUES ?place { wd:Q31')
+      expect(query).toContain('wd:Q239')
+      expect(query).toContain('wd:Q9337')
+      expect(query).not.toContain('wd:Q9 ')
+    })
+    expect(result.items.map(item => item.id)).toEqual(['Q1'])
+    expect(result.label).toBe('Belgium')
+    expect(result.warnings).toEqual([])
+  })
+
+  it('warns when subdivision lookup fails while still loading direct country results', async () => {
+    global.fetch = jest.fn(async url => {
+      const parsed = new URL(url)
+      if (parsed.hostname === 'query.wikidata.org') {
+        if (parsed.searchParams.get('query').startsWith('SELECT DISTINCT ?place')) throw new Error('offline')
+        return response({ results: { bindings: [{ item: { value: 'http://www.wikidata.org/entity/Q1' } }] } })
+      }
+      const entities = { Q1: entity('Q1', 'Practice'), Q31: entity('Q31', 'Belgium') }
+      const ids = parsed.searchParams.get('ids').split('|')
+      return response({ entities: Object.fromEntries(ids.filter(id => entities[id]).map(id => [id, entities[id]])) })
+    })
+    const result = await loadCollection('location', 'Q31', 'en')
+    expect(result.items.map(item => item.id)).toEqual(['Q1'])
+    expect(result.warnings).toEqual([expect.stringContaining('Subdivision lookup failed')])
   })
 
   it('reports inventory and collection progress before their final metadata loads', async () => {

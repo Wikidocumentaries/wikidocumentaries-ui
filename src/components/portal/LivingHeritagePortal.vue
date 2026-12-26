@@ -39,13 +39,17 @@
         :heading="listingHeading"
         :groups="visibleGroups"
         :images="images"
+        :show-images="page !== 'locations'"
         :mode.sync="mode"
         :search.sync="search"
         :status="status"
+        :cached="cached"
+        :loading="loading"
         :error="error"
         :warnings="warnings"
         :image-error="imageError"
         :is-collection="isCollection"
+        :locations-directory="page === 'locations'"
         :grouped-directory="page === 'inventories' || page === 'locations'"
         :grouping-menu="page === 'unesco'"
         :grouping="grouping"
@@ -57,7 +61,8 @@
         :language-query="languageQuery"
         @sort="changeSort"
         @group="changeGrouping"
-        @retry="load"
+        @retry="refresh"
+        @refresh="refresh"
         @retry-images="retryImages"
         @show-more="showMore"
         @show-all="showAll"
@@ -70,9 +75,16 @@
 import MainToolbar from '@/components/menu/MainToolbar'
 import ImageCredit from '@/components/portal/ImageCredit'
 import HeritageListing from '@/components/portal/HeritageListing'
-import { loadLocations, loadInventories, loadCollection, loadImages, loadImageFiles, groupInventories, groupByValues } from '@/common/livingHeritage'
+import { loadLocations, loadInventories, loadCollection, loadImages, groupInventories, groupByValues } from '@/common/livingHeritage'
+import { readHeritageCache, writeHeritageCache, removeHeritageCache } from '@/common/livingHeritageCache'
 
 const PAGE_SIZE = 24
+const OTHER_AREA_CATEGORIES = [
+  { id: 'area-continents', label: 'continents', types: ['Q5107'] },
+  { id: 'area-historical', label: 'historicalAreas', types: ['Q3024240', 'Q1620908'] },
+  { id: 'area-cultural', label: 'culturalAreas', types: ['Q3502482'] },
+  { id: 'area-geographical', label: 'geographicalAreas', types: ['Q82794', 'Q2221906', 'Q46831', 'Q23442', 'Q34763'] }
+]
 const COVER_FILE = 'Young Iriabos in traditional attire at Agiri Festival Bille Kingdom Rivers State Nigeria 2026 6.jpg'
 const ENTRANCES = [
   { page: 'locations', file: 'Lavash Bakers (1).jpg' },
@@ -89,12 +101,12 @@ export default {
       groups: [],
       collectionLabel: '',
       loading: false,
+      cached: false,
       error: '',
       warnings: [],
       imageError: '',
       images: {},
       imageFilesRequested: [],
-      imageIdsRequested: [],
       expectedCount: 0,
       cover: null,
       entranceImages: {},
@@ -146,13 +158,33 @@ export default {
       } else if (this.page === 'locations' || this.page === 'unesco') {
         const ready = this.items.filter(item => !item.groupingPending && !item.classificationUnavailable)
         const byLocations = this.page === 'locations'
-        const valuesFor = byLocations
-          ? item => item.state ? [item.state] : []
-          : item => (this.grouping === 'country' ? item.countries : this.grouping === 'year' ? item.inscriptionYears : item.unescoLists) || []
-        const missing = byLocations ? 'otherPlaces'
-          : this.grouping === 'country' ? 'noInscriptionCountry'
+        if (byLocations) {
+          const countries = groupByValues(ready.filter(item => item.state), item => [item.state], '').map(group => ({
+            ...group,
+            isCountry: true,
+            limited: group.items[0].state.limited
+          }))
+          const categories = OTHER_AREA_CATEGORIES.map(category => ({
+            ...category, label: this.$t(`LivingHeritage.${category.label}`)
+          }))
+          const areas = groupByValues(ready.filter(item => !item.state),
+            item => categories.filter(category => category.types.some(type => (item.areaTypes || []).includes(type))),
+            this.$t('LivingHeritage.unclassifiedAreas'))
+            .map(group => ({ ...group, otherArea: true }))
+            .sort((a, b) => {
+              const position = group => {
+                const index = categories.findIndex(category => category.id === group.id)
+                return index === -1 ? categories.length : index
+              }
+              return position(a) - position(b)
+            })
+          groups = [...countries, ...areas]
+        } else {
+          const valuesFor = item => (this.grouping === 'country' ? item.countries : this.grouping === 'year' ? item.inscriptionYears : item.unescoLists) || []
+          const missing = this.grouping === 'country' ? 'noInscriptionCountry'
             : this.grouping === 'year' ? 'noInscriptionYear' : 'noUnescoList'
-        groups = groupByValues(ready, valuesFor, this.$t(`LivingHeritage.${missing}`))
+          groups = groupByValues(ready, valuesFor, this.$t(`LivingHeritage.${missing}`))
+        }
         const unavailable = this.items.filter(item => item.classificationUnavailable || (!this.loading && item.groupingPending))
         const pending = this.items.filter(item => this.loading && item.groupingPending && !item.classificationUnavailable)
         if (unavailable.length) groups.push({ id: 'unavailable', label: this.$t('LivingHeritage.classificationUnavailable'), items: unavailable })
@@ -162,24 +194,31 @@ export default {
       }
       const filtered = groups.map(group => ({
         ...group,
-        items: group.items.filter(item => [item.id, item.label, item.description, group.label]
+        items: group.items.filter(item => [item.id, item.label, item.description, group.label, group.otherArea ? this.$t('LivingHeritage.otherPlaces') : '']
           .some(value => value && value.toLocaleLowerCase().includes(term)))
           .sort((a, b) => this.sortDirection * a.label.localeCompare(b.label))
       })).filter(group => group.items.length)
       if (!['inventories', 'locations', 'unesco'].includes(this.page)) return filtered
       const isSortableGroup = group => /^Q[1-9]\d*$/.test(group.id) ||
         (this.page === 'unesco' && this.grouping === 'year' && /^\d{4}$/.test(group.id))
-      const countryGroups = filtered.filter(isSortableGroup)
+      const countryGroups = filtered.filter(group => isSortableGroup(group) && !group.limited)
         .sort((a, b) => this.sortDirection * a.label.localeCompare(b.label))
+      const limitedGroups = filtered.filter(group => isSortableGroup(group) && group.limited)
+        .sort((a, b) => this.sortDirection * a.label.localeCompare(b.label))
+      if (this.page === 'locations') {
+        return [...countryGroups, ...limitedGroups, ...filtered.filter(group => !isSortableGroup(group))]
+      }
       let countryIndex = 0
       return filtered.map(group => isSortableGroup(group) ? countryGroups[countryIndex++] : group)
     },
-    filteredCount () { return this.filteredGroups.reduce((count, group) => count + group.items.length, 0) },
+    filteredCount () {
+      return this.filteredGroups.reduce((count, group) => count + (group.isCountry ? 1 : group.items.length), 0)
+    },
     visibleGroups () {
       let remaining = this.visibleCount
       return this.filteredGroups.map(group => {
-        const items = group.items.slice(0, remaining)
-        remaining -= items.length
+        const items = group.isCountry && remaining > 0 ? group.items : group.items.slice(0, remaining)
+        remaining -= group.isCountry && items.length ? 1 : items.length
         return { ...group, items }
       }).filter(group => group.items.length)
     },
@@ -241,11 +280,33 @@ export default {
         query: { ...this.languageQuery, from: this.$route.fullPath }
       }
     },
+    cacheKey () {
+      return `page:${JSON.stringify([this.page, this.$route.params.id || '', this.language])}`
+    },
+    refresh () {
+      removeHeritageCache(this.cacheKey())
+      return this.load()
+    },
     async loadCover () {
       this.coverController = new AbortController()
       try {
         const files = this.page === 'home' ? ENTRANCES.map(entrance => entrance.file) : [COVER_FILE]
-        const images = await loadImages(files, this.coverController.signal, 1600)
+        const images = {}
+        const missing = files.filter(file => {
+          const cached = readHeritageCache(`cover:${file}`)
+          if (cached && typeof cached.url === 'string' && typeof cached.source === 'string' &&
+              typeof cached.author === 'string' && typeof cached.license === 'string') {
+            images[file] = cached
+            return false
+          }
+          return true
+        })
+        if (missing.length) {
+          const loaded = await loadImages(missing, this.coverController.signal, 1600)
+          if (this.coverController.signal.aborted) return
+          Object.assign(images, loaded)
+          Object.entries(loaded).forEach(([file, image]) => writeHeritageCache(`cover:${file}`, image))
+        }
         this.entranceImages = images
         if (!images[COVER_FILE]) throw new Error('Image or attribution details are unavailable')
         this.cover = images[COVER_FILE]
@@ -262,15 +323,35 @@ export default {
       this.groups = []
       this.images = {}
       this.imageFilesRequested = []
-      this.imageIdsRequested = []
       this.expectedCount = 0
       this.collectionLabel = ''
+      this.cached = false
       this.search = ''
       this.visibleCount = PAGE_SIZE
       this.error = ''
       this.warnings = []
       this.imageError = ''
-      if (this.page === 'home') return
+      if (this.page === 'home') {
+        this.loading = false
+        return
+      }
+      const key = this.cacheKey()
+      const cached = readHeritageCache(key)
+      if (cached && Array.isArray(cached.items) && Array.isArray(cached.groups) &&
+          typeof cached.label === 'string' && cached.images && typeof cached.images === 'object' && !Array.isArray(cached.images)) {
+        this.items = cached.items
+        this.groups = cached.groups
+        this.collectionLabel = cached.label
+        this.images = cached.images
+        this.imageFilesRequested = Object.keys(cached.images)
+        this.cached = true
+        this.loading = false
+        return
+      }
+      if (cached !== null) {
+        console.warn('Living Heritage cache contained an invalid page; loading it again.')
+        removeHeritageCache(key)
+      }
       this.loading = true
       try {
         let result
@@ -302,6 +383,14 @@ export default {
         this.groups = result.groups || []
         this.collectionLabel = result.label || ''
         this.warnings = [...new Set(result.warnings)]
+        if (!this.warnings.length) {
+          writeHeritageCache(key, {
+            items: this.items,
+            groups: this.groups,
+            label: this.collectionLabel,
+            images: this.images
+          })
+        }
       } catch (error) {
         if (version !== this.requestVersion || error.name === 'AbortError') return
         this.error = error.message
@@ -312,21 +401,12 @@ export default {
     showMore () { this.visibleCount += PAGE_SIZE },
     showAll () { this.visibleCount = Infinity },
     async fetchVisibleImages () {
-      if (!this.controller) return
+      if (!this.controller || this.page === 'locations') return
       const items = this.visibleGroups.flatMap(group => group.items)
-      const ids = this.page === 'locations'
-        ? [...new Set(items.map(item => item.id).filter(id => !this.imageIdsRequested.includes(id)))] : []
       const version = this.requestVersion
+      const key = this.cacheKey()
       let files = []
       try {
-        if (ids.length) {
-          this.imageIdsRequested.push(...ids)
-          const filesById = await loadImageFiles(ids, this.controller.signal)
-          if (version !== this.requestVersion) return
-          this.items.forEach(item => {
-            if (Object.prototype.hasOwnProperty.call(filesById, item.id)) item.imageFile = filesById[item.id]
-          })
-        }
         files = [...new Set(items.map(item => item.imageFile)
           .filter(file => file && !this.imageFilesRequested.includes(file)))]
         if (!files.length) return
@@ -334,10 +414,11 @@ export default {
         const images = await loadImages(files, this.controller.signal)
         if (version !== this.requestVersion) return
         this.images = { ...this.images, ...images }
+        const cached = readHeritageCache(key)
+        if (cached) writeHeritageCache(key, { ...cached, images: this.images })
         if (files.some(file => !images[file])) this.imageError = 'Some images or their attribution details are unavailable.'
       } catch (error) {
         if (version !== this.requestVersion || error.name === 'AbortError') return
-        this.imageIdsRequested = this.imageIdsRequested.filter(id => !ids.includes(id))
         this.imageFilesRequested = this.imageFilesRequested.filter(file => !files.includes(file))
         this.imageError = `Images could not be loaded: ${error.message}`
       }
