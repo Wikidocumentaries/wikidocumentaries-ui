@@ -9,15 +9,16 @@
                 <div class="turquoise"></div>
                 <div class="green"></div>
             </div>
-             <div id="main-toolbar" class="main-toolbar">
-                <div class="left-align">
-                    <a class="main-button" v-on:click="goToLandingPage">{{ landingPageName }}</a>
-                </div>
-                <div class="right-align">
-                    <TopicSearchBox class="topic-search-box"></TopicSearchBox>
-                    <UILanguageMenu class="language-menu"></UILanguageMenu>
-                </div>
+            <div id="main-toolbar" class="main-toolbar">
+                <a class="main-button" v-on:click="goToLandingPage">{{ landingPageName }}</a>
+                <TopicSearchBox class="topic-search-box"></TopicSearchBox>
+                <UILanguageMenu class="language-menu"></UILanguageMenu>
             </div>
+            <nav v-if="$route.meta.heritageTopic" class="portal-context" aria-label="Living Heritage Box">
+                <router-link :to="portalReturn">{{ $t('LivingHeritage.backToCollection') }}</router-link>
+                <router-link :to="{ name: 'heritage-home', query: { language: $i18n.locale } }">Living Heritage Box</router-link>
+                <router-link :to="{ name: 'TopicPage', params: { wikidata: $route.params.wikidata }, query: { language: $i18n.locale } }" v-if="$route.params.wikidata">{{ $t('LivingHeritage.openWikidocumentaries') }}</router-link>
+            </nav>
           <component
               v-bind:is="currentTabComponentName"
               class="tab">
@@ -38,11 +39,25 @@ import store from '@/store/store'
 import WIKI from '../store/constants'
 
 import TopicPage from '@/components/topic_page/HomePage'
-import MapPlaceMatchPage from '@/components/map_place_match_page/MapPlaceMatchPage'
-import MapSearchPage from '@/components/map_search_page/MapSearchPage'
 import WaitPage from '@/components/WaitPage'
 import TopicSearchBox from '@/components/TopicSearchBox'
 import UILanguageMenu from '@/components/menu/UILanguageMenu'
+import { portalReturnPath } from '@/common/portalNavigation'
+
+function routeParams(to) {
+    return {
+        topic: to.params.topic,
+        wikidata: to.params.wikidata,
+        language: (to.query.language != undefined ? to.query.language : (to.params.language || 'fi'))
+    }
+}
+
+function isCanonicalNavigation(to, from) {
+    return (from.path.indexOf('/wikipedia/') === 0 || from.name === 'heritage-wikipedia') &&
+        (to.name === 'TopicPage' || to.name === 'heritage-topic') &&
+        to.params.wikidata === store.state.wikidocumentaries.wikidataId &&
+        routeParams(to).language === routeParams(from).language;
+}
 
 export default {
     name: 'MainPage',
@@ -64,52 +79,52 @@ export default {
         wikidocumentariesDataState () {
             return this.$store.state.wikidocumentariesDataState;
         },
+        portalReturn () {
+            const path = portalReturnPath(this.$route.query.from)
+            return path === '/portals/living-heritage'
+                ? { name: 'heritage-home', query: { language: this.$i18n.locale } }
+                : path
+        },
     },
     components: {
         TopicPage,
-        MapPlaceMatchPage,
-        MapSearchPage,
         WaitPage,
         UILanguageMenu,
         TopicSearchBox
     },
     beforeRouteEnter (to, from, next) {
-        //console.log(to);
-        // TODO
-
-        var params = {
-            topic: to.params.topic,
-            wikidata: to.params.wikidata,
-            language: (to.query.language != undefined ? to.query.language : 'fi')
+        if (isCanonicalNavigation(to, from)) {
+            next();
+            return;
         }
-
-        store.dispatch('updateWikidocumentaries', params).then(res => next());
+        const params = routeParams(to);
+        const loading = store.dispatch('updateWikidocumentaries', params);
+        next(vm => vm.canonicalizeWikipediaRoute(to, params.language, loading));
     },
     beforeRouteUpdate (to, from, next) {
-        //console.log(to);
-        // TODO
-
-        var params = {
-            topic: to.params.topic,
-            wikidata: to.params.wikidata,
-            language: (to.query.language != undefined ? to.query.language : 'fi')
+        if (isCanonicalNavigation(to, from)) {
+            next();
+            return;
         }
 
-        store.dispatch('updateWikidocumentaries', params).then(res => next());
-    },
-    created () {
-        //console.log(window.location);
-        var langParam = null;
-        var langParamIndex = window.location.search.indexOf('language');
-        if (langParamIndex != -1) {
-            langParam = window.location.search.substr(langParamIndex + 9, 2);
-        }
-        //console.log/(langParam);
-
-        var language = (langParam != null ? langParam : this.$i18n.locale);
-        this.$i18n.locale = language;
+        const params = routeParams(to);
+        const loading = store.dispatch('updateWikidocumentaries', params);
+        next();
+        this.canonicalizeWikipediaRoute(to, params.language, loading);
     },
     methods: {
+        canonicalizeWikipediaRoute(to, language, loading) {
+            if (to.path.indexOf('/wikipedia/') !== 0 && to.name !== 'heritage-wikipedia') return;
+            loading.then(data => {
+                if (!data || !data.wikidata || this.$route.fullPath !== to.fullPath) return;
+                this.$router.replace({
+                    name: to.name === 'heritage-wikipedia' ? 'heritage-topic' : 'TopicPage',
+                    params: { wikidata: data.wikidata.id },
+                    query: Object.assign({}, to.query, { language }),
+                    hash: to.hash
+                }, undefined, error => console.error('Could not navigate to the Wikidata topic:', error));
+            });
+        },
         goToLandingPage(event) {
             this.$router.push('/');
         }
@@ -119,6 +134,14 @@ export default {
 
 <!-- Add "scoped" attribute to limit CSS to this component only -->
 <style scoped>
+
+.portal-context {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.2em;
+    padding: 12px 20px;
+    background: var(--main-modal-color);
+}
 
 .stripe {
     flex: 1 0 100%;
@@ -130,9 +153,11 @@ export default {
 .main-button {
     font-weight: bold;
     font-size: 16pt;
-    margin-left: 20px;
     color: #333;
     cursor: pointer;
+    min-width: 0;
+    overflow: hidden;
+    flex-shrink: 1;
 }
 
 a.main-button:hover {
@@ -170,6 +195,7 @@ a.main-button:hover {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    padding: 0 20px;
 }
 
 /*. main-toolbar-buttons {
@@ -185,6 +211,7 @@ a.main-button:hover {
 .topic-search-box {
     display: flex;
     flex-direction: column;
+    flex-grow: 1;
 }
 
 .language-bar {
