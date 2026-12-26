@@ -1,8 +1,8 @@
 <template>
   <div :class="{ 'portal-home': page === 'home' }">
     <MainToolbar />
-    <nav class="portal-nav" aria-label="Living Heritage Box">
-      <router-link :to="portalLink('home')">Living Heritage Box</router-link>
+    <nav class="portal-nav" :aria-label="$t('LivingHeritage.name')">
+      <router-link :to="portalLink('home')">{{ $t('LivingHeritage.name') }}</router-link>
       <router-link :to="portalLink('locations')">{{ $t('LivingHeritage.locations') }}</router-link>
       <router-link :to="portalLink('inventories')">{{ $t('LivingHeritage.inventories') }}</router-link>
       <router-link :to="portalLink('unesco')">{{ $t('LivingHeritage.unesco') }}</router-link>
@@ -138,7 +138,7 @@ export default {
       return this.$t('LivingHeritage.elements')
     },
     title () {
-      if (this.page === 'home') return 'Living Heritage Box'
+      if (this.page === 'home') return this.$t('LivingHeritage.name')
       if (this.page === 'locations') return this.$t('LivingHeritage.locations')
       if (this.page === 'inventories') return this.$t('LivingHeritage.inventories')
       if (this.page === 'unesco') return this.$t('LivingHeritage.unesco')
@@ -154,7 +154,11 @@ export default {
       const term = this.search.trim().toLocaleLowerCase()
       let groups
       if (this.page === 'inventories') {
-        groups = this.groups
+        const labels = { unesco: 'unesco', other: 'noRecordedCountry', unavailable: 'inventoryDetailsUnavailable' }
+        groups = this.groups.map(group => ({
+          ...group,
+          label: labels[group.id] ? this.$t(`LivingHeritage.${labels[group.id]}`) : group.label
+        }))
       } else if (this.page === 'locations' || this.page === 'unesco') {
         const ready = this.items.filter(item => !item.groupingPending && !item.classificationUnavailable)
         const byLocations = this.page === 'locations'
@@ -162,7 +166,8 @@ export default {
           const countries = groupByValues(ready.filter(item => item.state), item => [item.state], '').map(group => ({
             ...group,
             isCountry: true,
-            limited: group.items[0].state.limited
+            limited: group.items[0].state.limited,
+            flagFile: group.items[0].state.flagFile
           }))
           const categories = OTHER_AREA_CATEGORIES.map(category => ({
             ...category, label: this.$t(`LivingHeritage.${category.label}`)
@@ -281,7 +286,9 @@ export default {
       }
     },
     cacheKey () {
-      return `page:${JSON.stringify([this.page, this.$route.params.id || '', this.language])}`
+      const prefix = this.page === 'inventories' ? 'page-inventories-v3'
+        : ['locations', 'location'].includes(this.page) ? 'page-locations-v3' : 'page'
+      return `${prefix}:${JSON.stringify([this.page, this.$route.params.id || '', this.language])}`
     },
     refresh () {
       removeHeritageCache(this.cacheKey())
@@ -308,11 +315,14 @@ export default {
           Object.entries(loaded).forEach(([file, image]) => writeHeritageCache(`cover:${file}`, image))
         }
         this.entranceImages = images
-        if (!images[COVER_FILE]) throw new Error('Image or attribution details are unavailable')
+        if (!images[COVER_FILE]) {
+          this.coverError = this.$t('LivingHeritage.coverImageMissing')
+          return
+        }
         this.cover = images[COVER_FILE]
-        if (files.some(file => !images[file])) this.coverError = 'Some entrance images or their attribution details are unavailable.'
+        if (files.some(file => !images[file])) this.coverError = this.$t('LivingHeritage.entranceImagesUnavailable')
       } catch (error) {
-        if (error.name !== 'AbortError') this.coverError = `Cover image unavailable: ${error.message}`
+        if (error.name !== 'AbortError') this.coverError = this.$t('LivingHeritage.coverImageFailed', { error: error.message })
       }
     },
     async load () {
@@ -401,26 +411,30 @@ export default {
     showMore () { this.visibleCount += PAGE_SIZE },
     showAll () { this.visibleCount = Infinity },
     async fetchVisibleImages () {
-      if (!this.controller || this.page === 'locations') return
-      const items = this.visibleGroups.flatMap(group => group.items)
+      if (!this.controller) return
+      const filesForGroups = this.page === 'locations'
+        ? this.visibleGroups.map(group => group.flagFile)
+        : this.visibleGroups.flatMap(group => group.items.map(item => item.imageFile))
       const version = this.requestVersion
       const key = this.cacheKey()
       let files = []
       try {
-        files = [...new Set(items.map(item => item.imageFile)
+        files = [...new Set(filesForGroups
           .filter(file => file && !this.imageFilesRequested.includes(file)))]
         if (!files.length) return
         this.imageFilesRequested.push(...files)
-        const images = await loadImages(files, this.controller.signal)
+        const images = this.page === 'locations'
+          ? await loadImages(files, this.controller.signal, 80)
+          : await loadImages(files, this.controller.signal)
         if (version !== this.requestVersion) return
         this.images = { ...this.images, ...images }
         const cached = readHeritageCache(key)
         if (cached) writeHeritageCache(key, { ...cached, images: this.images })
-        if (files.some(file => !images[file])) this.imageError = 'Some images or their attribution details are unavailable.'
+        if (files.some(file => !images[file])) this.imageError = this.$t('LivingHeritage.imagesUnavailable')
       } catch (error) {
         if (version !== this.requestVersion || error.name === 'AbortError') return
         this.imageFilesRequested = this.imageFilesRequested.filter(file => !files.includes(file))
-        this.imageError = `Images could not be loaded: ${error.message}`
+        this.imageError = this.$t('LivingHeritage.imagesFailed', { error: error.message })
       }
     },
     retryImages () {

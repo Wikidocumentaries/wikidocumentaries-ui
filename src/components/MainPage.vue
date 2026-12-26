@@ -14,9 +14,9 @@
                 <TopicSearchBox class="topic-search-box"></TopicSearchBox>
                 <UILanguageMenu class="language-menu"></UILanguageMenu>
             </div>
-            <nav v-if="$route.meta.heritageTopic" class="portal-context" aria-label="Living Heritage Box">
+            <nav v-if="$route.meta.heritageTopic" class="portal-context" :aria-label="$t('LivingHeritage.name')">
                 <router-link :to="portalReturn">{{ $t('LivingHeritage.backToCollection') }}</router-link>
-                <router-link :to="{ name: 'heritage-home', query: { language: $i18n.locale } }">Living Heritage Box</router-link>
+                <router-link :to="{ name: 'heritage-home', query: { language: $i18n.locale } }">{{ $t('LivingHeritage.name') }}</router-link>
                 <router-link :to="{ name: 'TopicPage', params: { wikidata: $route.params.wikidata }, query: { language: $i18n.locale } }" v-if="$route.params.wikidata">{{ $t('LivingHeritage.openWikidocumentaries') }}</router-link>
             </nav>
           <component

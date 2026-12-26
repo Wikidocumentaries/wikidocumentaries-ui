@@ -164,6 +164,8 @@ export function groupInventories (inventories, names) {
       withoutCountry.push(inventory)
     } else {
       inventory.countries.forEach(id => {
+        // Avoid overlapping Netherlands headings for this inventory without changing its Wikidata countries.
+        if (inventory.id === 'Q28485874' && id === 'Q29999' && inventory.countries.includes('Q55')) return
         if (!countries.has(id)) countries.set(id, [])
         countries.get(id).push(inventory)
       })
@@ -189,15 +191,16 @@ function parentState (id, entities) {
     const types = entityIds(entity, 'P31')
     if (types.includes('Q10711424')) return { id: current, limited: true }
     if (types.includes('Q3624078')) return { id: current, limited: false }
-    current = administrativeParent(entity)
+    current = administrativeParent(entity, current === id)
   }
   return {}
 }
 
-function administrativeParent (entity) {
+function administrativeParent (entity, allowCountryFallback = true) {
   const parents = entityIds(entity, 'P131')
   const countries = entityIds(entity, 'P17')
   const danishRealm = parents[0] === 'Q756617' && countries.every(id => ['Q35', 'Q756617'].includes(id))
+  if (allowCountryFallback && !parents.length && countries.length === 1 && countries[0] !== entity.id) return countries[0]
   return parents.length === 1 && (countries.length <= 1 || danishRealm) ? parents[0] : null
 }
 
@@ -224,7 +227,9 @@ export function groupByValues (items, valuesFor, missingLabel) {
 export async function loadLocations (language, signal, onProgress, within) {
   if (within && !validItemId(within)) throw new Error('Invalid place identifier')
   const patterns = locationPatterns('?place')
-    .map(pattern => within ? `${pattern} ?place wdt:P131* wd:${within}.` : pattern)
+    .flatMap(pattern => within
+      ? [`${pattern} ?place wdt:P131* wd:${within}.`, `${pattern} ?place wdt:P17 wd:${within}.`]
+      : [pattern])
   const { ids, warnings } = await queryIds(patterns, '?place', signal)
   const items = []
   const entities = await fetchEntities(ids, 'labels|descriptions|claims', signal, batch => {
@@ -242,13 +247,14 @@ export async function loadLocations (language, signal, onProgress, within) {
     items.sort((a, b) => a.label.localeCompare(b.label))
     if (onProgress) onProgress([...items], ids.length)
   })
+  const sourceIds = new Set(ids)
   const visited = new Set(ids)
   let pending = Object.values(entities)
   while (pending.length) {
     const parents = [...new Set(pending.flatMap(entity => {
       const types = entityIds(entity, 'P31')
       if (entity.missing !== undefined || types.includes('Q3624078') || types.includes('Q10711424')) return []
-      const parent = administrativeParent(entity)
+      const parent = administrativeParent(entity, sourceIds.has(entity.id))
       return parent && !visited.has(parent) ? [parent] : []
     }))]
     if (!parents.length) break
@@ -261,7 +267,13 @@ export async function loadLocations (language, signal, onProgress, within) {
   }
   items.forEach(item => {
     const state = parentState(item.id, entities)
-    item.state = state.id ? { id: state.id, label: nameFor(entities[state.id], language, state.id), limited: state.limited } : null
+    const flagFile = state.id && bestValues(entities[state.id], 'P41').find(value => typeof value === 'string' && value.trim())
+    item.state = state.id ? {
+      id: state.id,
+      label: nameFor(entities[state.id], language, state.id),
+      limited: state.limited,
+      ...(flagFile ? { flagFile } : {})
+    } : null
     item.classificationUnavailable = !!state.unavailable
     item.groupingPending = false
   })
@@ -279,7 +291,8 @@ export async function loadInventories (language, signal, onProgress) {
         id,
         label: nameFor(entity, language, id),
         description: (localizedValue(entity && entity.descriptions, language) || {}).value || '',
-        imageFile: bestValues(entity, 'P18').find(value => typeof value === 'string' && value.trim()) || '',
+        imageFile: [...bestValues(entity, 'P154'), ...bestValues(entity, 'P18')]
+          .find(value => typeof value === 'string' && value.trim()) || '',
         countries: entityIds(entity, 'P17'),
         unavailable: !entity || entity.missing !== undefined,
         unesco: id === 'Q877988' || entityIds(entity, 'P361').includes('Q4435332')

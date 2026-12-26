@@ -49,8 +49,7 @@
     <Similar
       v-if="this.$store.state.wikidocumentaries.wikidataId !== 'Q105501871'"
       id="similar"
-    />
-    </Similar>
+    ></Similar>
 
     <TopicImages
       @showImagesOnMap="onShowImagesOnMap"

@@ -41,7 +41,13 @@ them alphabetically or in reverse, Show more reveals the next batch, and Show
 all reveals all matching results. Inventory directory country groups use
 responsive columns in List view.
 Inventory directory country groups and their contents are sorted separately.
-Locations are grouped by unambiguous administrative paths under Sovereign states.
+The Inventory of Intangible Cultural Heritage Netherlands appears under the
+Netherlands rather than both Netherlands and the Kingdom when both are recorded.
+Inventory thumbnails prefer the Wikidata logo (P154), falling back to image (P18).
+Locations are grouped by unambiguous administrative paths under Sovereign states;
+if there is no administrative parent, a single recorded country can be used.
+State headings show available Wikidata flags with Commons attribution links and
+links to the corresponding Wikidata items.
 The directory flows across rows, and a caret expands available subdivisions.
 Wikidata's states with limited recognition are listed separately. Other areas
 are grouped by their direct
@@ -64,6 +70,14 @@ Links from a collection keep its portal context on topic pages; the navigation
 also offers a return to the collection and a link to ordinary Wikidocumentaries.
 Portal data is fetched directly from Wikidata and Commons; topic pages also
 require the Wikidocumentaries API described below.
+
+### Portal translations
+
+Interface messages use Vue I18n and the `LivingHeritage` keys in
+`src/store/translation/en.json`; translator context belongs in the matching
+`qqq.json` keys. Wikidata labels and descriptions are separate from interface
+translations. See the [translation workflow](https://github.com/Wikidocumentaries/wikidocumentaries-ui/wiki/Translations)
+for Translatewiki and the remaining localization work.
 
 ## Build Setup
 

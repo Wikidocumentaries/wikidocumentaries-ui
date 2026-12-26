@@ -44,8 +44,7 @@
       <h3 v-if="group.limitedHeading" :key="group.id + '-heading'" class="location-section-heading">{{ $t('LivingHeritage.limitedRecognition') }}</h3>
       <section :key="group.id" class="listing-group" :class="{ 'location-country-with-subdivisions': group.isCountry && group.items.length, 'location-special-group': locationsDirectory && !group.isCountry }">
         <component :is="locationsDirectory && group.isCountry ? 'h4' : 'h3'" v-if="group.label">
-          <router-link v-if="group.isCountry" :to="itemLink(group)">{{ group.label }}</router-link>
-          <template v-else>{{ group.label }}</template>
+          <template v-if="group.isCountry"><a v-if="images[group.flagFile]" class="location-flag" :href="images[group.flagFile].source" :title="images[group.flagFile].author + ' · ' + images[group.flagFile].license" :aria-label="$t('LivingHeritage.imageCredit') + ': ' + group.label + ' — ' + images[group.flagFile].author + ' · ' + images[group.flagFile].license" target="_blank" rel="noopener noreferrer"><img :src="images[group.flagFile].url" alt="" loading="lazy"></a><router-link :to="itemLink(group)">{{ group.label }}</router-link><WikidataLink class="location-wikidata" :item="group" /></template><template v-else>{{ group.label }}</template>
         </component>
         <component :is="group.isCountry ? 'details' : 'div'" v-if="!group.isCountry || group.items.length" :open="group.isCountry && !!search.trim()">
         <summary v-if="group.isCountry" class="location-subdivisions-toggle" :title="$t('LivingHeritage.subdivisions')" :aria-label="$t('LivingHeritage.subdivisions') + ': ' + group.label"></summary>
@@ -208,6 +207,9 @@ export default {
 .location-section-heading { margin: 10px 20px; }
 .locations-groups-grid >>> .heritage-results.list { columns: initial; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
 .listing-group h3, .listing-group h4 { margin: 10px 20px; }
+.location-flag { display: inline-block; margin-right: 0.25em; vertical-align: middle; }
+.location-flag img { display: block; width: 1.5em; max-height: 1em; object-fit: contain; }
+.location-wikidata { margin-left: 0.25em; }
 .location-country-with-subdivisions { position: relative; }
 .location-country-with-subdivisions > h4 { margin-right: 52px; }
 .location-subdivisions-toggle { position: absolute; top: 7px; right: 16px; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; cursor: pointer; list-style: none; }

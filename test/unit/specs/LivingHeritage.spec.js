@@ -4,6 +4,8 @@ import { readHeritageCache, writeHeritageCache } from '@/common/livingHeritageCa
 import { portalArticleHtml, portalReturnPath, withPortalContext } from '@/common/portalNavigation'
 import Portal from '@/components/portal/LivingHeritagePortal'
 import ImageCredit from '@/components/portal/ImageCredit'
+import englishMessages from '@/store/translation/en.json'
+import translatorNotes from '@/store/translation/qqq.json'
 
 const { groupInventories, loadCollection, loadInventories, loadLocations, locationPatterns } = heritage
 const entity = (id, label, claims = {}) => ({ id, labels: { en: { language: 'en', value: label } }, claims })
@@ -97,6 +99,47 @@ describe('living heritage portal', () => {
         vm.$destroy()
       }
       expect(collections).toHaveBeenCalledTimes(5)
+    })
+
+    it('reloads inventory directory results cached before grouping and logo updates', async () => {
+      const oldPage = {
+        items: [{ id: 'Q1', label: 'Old', imageFile: 'Old.jpg' }],
+        groups: [],
+        label: '',
+        images: {}
+      }
+      writeHeritageCache(`page:${JSON.stringify(['inventories', '', 'en'])}`, oldPage)
+      writeHeritageCache(`page-inventories-v2:${JSON.stringify(['inventories', '', 'en'])}`, oldPage)
+      const inventories = jest.spyOn(heritage, 'loadInventories').mockResolvedValue({
+        items: [{ id: 'Q1', label: 'New', imageFile: 'Logo.svg', countries: [] }],
+        groups: [],
+        warnings: []
+      })
+      jest.spyOn(heritage, 'loadImages').mockResolvedValue({})
+      const vm = mountPortal('inventories', '')
+      await settle()
+      expect(inventories).toHaveBeenCalledTimes(1)
+      expect(vm.items[0].imageFile).toBe('Logo.svg')
+      expect(vm.cached).toBe(false)
+      vm.$destroy()
+    })
+
+    it('reloads location pages cached before country grouping changes', async () => {
+      const oldPage = { items: [], groups: [], label: '', images: {} }
+      for (const [page, id] of [['locations', ''], ['location', 'Q1']]) {
+        writeHeritageCache(`page:${JSON.stringify([page, id, 'en'])}`, oldPage)
+        writeHeritageCache(`page-locations-v2:${JSON.stringify([page, id, 'en'])}`, oldPage)
+      }
+      const locations = jest.spyOn(heritage, 'loadLocations').mockResolvedValue({ items: [], warnings: [] })
+      const collections = jest.spyOn(heritage, 'loadCollection').mockResolvedValue({ items: [], warnings: [] })
+      for (const [page, id] of [['locations', ''], ['location', 'Q1']]) {
+        const vm = mountPortal(page, id)
+        await settle()
+        expect(vm.cached).toBe(false)
+        vm.$destroy()
+      }
+      expect(locations).toHaveBeenCalledTimes(1)
+      expect(collections).toHaveBeenCalledTimes(1)
     })
 
     it('does not cache warnings, failures or requests completed after destruction', async () => {
@@ -234,7 +277,7 @@ describe('living heritage portal', () => {
       let vm = mountHome()
       await settle()
       expect(vm.cover).toEqual(image)
-      expect(vm.coverError).toContain('unavailable')
+      expect(vm.coverError).toBe('LivingHeritage.entranceImagesUnavailable')
       vm.$destroy()
       vm = mountHome()
       await settle()
@@ -242,6 +285,35 @@ describe('living heritage portal', () => {
       expect(images.mock.calls[1][0]).toEqual(['Lavash Bakers (1).jpg'])
       vm.$destroy()
     })
+  })
+
+  it('documents every Living Heritage message for translators', () => {
+    expect(Object.keys(translatorNotes.LivingHeritage).sort())
+      .toEqual(Object.keys(englishMessages.LivingHeritage).sort())
+    for (const [key, message] of Object.entries(englishMessages.LivingHeritage)) {
+      for (const placeholder of message.match(/\{[a-zA-Z]+\}/g) || []) {
+        expect(translatorNotes.LivingHeritage[key]).toContain(placeholder)
+      }
+    }
+  })
+
+  it('uses a translatable cover error with the original failure detail', async () => {
+    jest.spyOn(heritage, 'loadImages').mockRejectedValue(new Error('offline'))
+    const translate = jest.fn(key => key)
+    const vm = new (Vue.extend(Portal))({
+      components: { MainToolbar: { render: h => h('div') } },
+      methods: { load () {} },
+      beforeCreate () {
+        this.$t = translate
+        this.$i18n = { locale: 'en' }
+        this.$route = { meta: { heritagePage: 'home' }, query: {}, params: {}, fullPath: '/' }
+      }
+    }).$mount()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(translate).toHaveBeenCalledWith('LivingHeritage.coverImageFailed', { error: 'offline' })
+    expect(vm.coverError).toBe('LivingHeritage.coverImageFailed')
+    vm.$destroy()
+    jest.restoreAllMocks()
   })
 
   it('shows image attribution in an expandable, linked credit', () => {
@@ -493,13 +565,39 @@ describe('living heritage portal', () => {
       name: group.querySelector('h3').textContent,
       items: [...group.querySelectorAll('.listrow b')].map(element => element.textContent)
     }))
-    expect(groups().map(group => group.name)).toEqual(['UNESCO lists', 'Finland', 'Sweden', 'No recorded country'])
+    expect(groups().map(group => group.name)).toEqual(['LivingHeritage.unesco', 'Finland', 'Sweden', 'LivingHeritage.noRecordedCountry'])
     expect(groups()[1].items).toEqual(['Apple', 'Zebra'])
     vm.$el.querySelector('[aria-label="menus.sortMenu.tooltip"]').click()
     vm.$el.querySelectorAll('.toolbar .toolbar-item')[2].querySelectorAll('.options a')[1].click()
     await Vue.nextTick()
-    expect(groups().map(group => group.name)).toEqual(['UNESCO lists', 'Sweden', 'Finland', 'No recorded country'])
+    expect(groups().map(group => group.name)).toEqual(['LivingHeritage.unesco', 'Sweden', 'Finland', 'LivingHeritage.noRecordedCountry'])
     expect(groups()[2].items).toEqual(['Zebra', 'Apple'])
+    vm.$destroy()
+  })
+
+  it('translates special inventory headings while retaining Wikidata country labels', async () => {
+    const vm = new (Vue.extend(Portal))({
+      components: { MainToolbar: { render: h => h('div') } },
+      methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
+      beforeCreate () {
+        this.$i18n = Vue.observable({ locale: 'en' })
+        this.$t = key => this.$i18n.locale === 'test' ? `translated:${key}` : key
+        this.$route = { meta: { heritagePage: 'inventories' }, query: {}, params: {}, fullPath: '/inventories' }
+      }
+    }).$mount()
+    vm.groups = [
+      { id: 'unesco', label: 'UNESCO lists', items: [{ id: 'Q1', label: 'A' }] },
+      { id: 'Q33', label: 'Finland', items: [{ id: 'Q2', label: 'B' }] },
+      { id: 'other', label: 'No recorded country', items: [{ id: 'Q3', label: 'C' }] },
+      { id: 'unavailable', label: 'Inventory details unavailable', items: [{ id: 'Q4', label: 'D' }] }
+    ]
+    await Vue.nextTick()
+    vm.$i18n.locale = 'test'
+    await Vue.nextTick()
+    expect(vm.filteredGroups.map(group => group.label)).toEqual([
+      'translated:LivingHeritage.unesco', 'Finland',
+      'translated:LivingHeritage.noRecordedCountry', 'translated:LivingHeritage.inventoryDetailsUnavailable'
+    ])
     vm.$destroy()
   })
 
@@ -951,6 +1049,33 @@ describe('living heritage portal', () => {
     vm.$destroy()
   })
 
+  it('loads country flags with attribution and shows Wikidata links in location headings', async () => {
+    const flag = { url: 'https://example.org/flag.png', source: 'https://commons.wikimedia.org/wiki/File:Flag.svg', author: 'Creator', license: 'CC BY-SA' }
+    const images = jest.spyOn(heritage, 'loadImages').mockResolvedValue({ 'Flag.svg': flag })
+    const vm = new (Vue.extend(Portal))({
+      components: { MainToolbar: { render: h => h('div') } },
+      methods: { load () {}, loadCover () {} },
+      beforeCreate () {
+        this.$i18n = { locale: 'en' }
+        this.$route = { meta: { heritagePage: 'locations' }, query: {}, params: {}, fullPath: '/locations' }
+      }
+    }).$mount()
+    vm.controller = new AbortController()
+    vm.items = [{ id: 'Q2', label: 'Town', state: { id: 'Q1', label: 'Country', flagFile: 'Flag.svg' } }]
+    await Vue.nextTick()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await Vue.nextTick()
+    expect(images).toHaveBeenCalledWith(['Flag.svg'], vm.controller.signal, 80)
+    const heading = vm.$el.querySelector('.listing-group h4')
+    expect(heading.querySelector('.location-flag img').getAttribute('src')).toBe(flag.url)
+    expect(heading.querySelector('.location-flag').getAttribute('href')).toBe(flag.source)
+    expect(heading.querySelector('.location-flag').getAttribute('aria-label')).toContain('Creator · CC BY-SA')
+    expect(heading.querySelector('.wikidata-link').getAttribute('href')).toBe('https://www.wikidata.org/wiki/Q1')
+    expect(heading.querySelector('a[href^="/heritage-location/Q1"]')).not.toBeNull()
+    vm.$destroy()
+    images.mockRestore()
+  })
+
   it('continues showing heritage item images on individual location pages', async () => {
     const vm = new (Vue.extend(Portal))({
       components: { MainToolbar: { render: h => h('div') } },
@@ -997,6 +1122,21 @@ describe('living heritage portal', () => {
     expect(groups[4].items[0].id).toBe('Q3')
   })
 
+  it('avoids overlapping Netherlands groups only for the Dutch inventory when both are recorded', () => {
+    const inventory = { id: 'Q28485874', label: 'Dutch inventory', countries: ['Q29999', 'Q55', 'Q33'] }
+    const shared = { id: 'Q1', label: 'Shared', countries: ['Q29999', 'Q55'] }
+    const names = { Q55: 'Netherlands', Q29999: 'Kingdom', Q33: 'Finland' }
+    const groups = groupInventories([inventory, shared], names)
+    const itemsFor = id => groups.find(group => group.id === id).items.map(item => item.id)
+    expect(itemsFor('Q55')).toEqual(['Q28485874', 'Q1'])
+    expect(itemsFor('Q29999')).toEqual(['Q1'])
+    expect(itemsFor('Q33')).toEqual(['Q28485874'])
+    expect(inventory.countries).toEqual(['Q29999', 'Q55', 'Q33'])
+
+    const kingdomOnly = { ...inventory, countries: ['Q29999'] }
+    expect(groupInventories([kingdomOnly], names)[0].id).toBe('Q29999')
+  })
+
   it('puts portal context in article hrefs for new-tab and modified clicks', () => {
     const html = '<a href="/wikipedia/en/Example?language=en">Example</a><a href="https://example.org/">External</a>'
     const route = { meta: { heritageTopic: true }, query: { from: '/portals/living-heritage/unesco?language=en' } }
@@ -1033,35 +1173,44 @@ describe('living heritage portal', () => {
     expect(result.warnings).toContain('Details for Q33 are unavailable.')
   })
 
-  it('resolves state groups only through unambiguous administrative paths', async () => {
+  it('resolves state groups through unambiguous administrative paths or a single recorded country', async () => {
     const entities = {
-      Q1: entity('Q1', 'State', { P31: [claim({ id: 'Q3624078' })] }),
+      Q1: entity('Q1', 'State', { P31: [claim({ id: 'Q3624078' })], P41: [claim('Flag.svg')] }),
       Q2: entity('Q2', 'Town', { P131: [claim({ id: 'Q10' })], P17: [claim({ id: 'Q1' })] }),
       Q3: entity('Q3', 'Multiple parents', { P131: [claim({ id: 'Q1' }), claim({ id: 'Q10' })] }),
       Q4: entity('Q4', 'Multiple countries', { P131: [claim({ id: 'Q1' })], P17: [claim({ id: 'Q1' }), claim({ id: 'Q11' })] }),
       Q5: entity('Q5', 'Missing parent', { P131: [claim({ id: 'Q99' })] }),
       Q6: entity('Q6', 'Cyclic', { P131: [claim({ id: 'Q12' })] }),
       Q7: entity('Q7', 'No administrative parent', { P17: [claim({ id: 'Q1' })] }),
+      Q8: entity('Q8', 'Multiple countries without a parent', { P17: [claim({ id: 'Q1' }), claim({ id: 'Q11' })] }),
+      Q13: entity('Q13', 'Missing country', { P17: [claim({ id: 'Q98' })] }),
+      Q14: entity('Q14', 'Non-state country', { P17: [claim({ id: 'Q15' })] }),
+      Q15: entity('Q15', 'Non-state'),
+      Q16: entity('Q16', 'Indirect country', { P131: [claim({ id: 'Q17' })] }),
+      Q17: entity('Q17', 'Parent with country only', { P17: [claim({ id: 'Q1' })] }),
       Q10: entity('Q10', 'Region', { P131: [claim({ id: 'Q1' })] }),
       Q12: entity('Q12', 'Cyclic region', { P131: [claim({ id: 'Q6' })] })
     }
     global.fetch = jest.fn(async url => {
       const parsed = new URL(url)
       if (parsed.hostname === 'query.wikidata.org') {
-        return response({ results: { bindings: ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7'].map(id => ({ place: { value: `http://www.wikidata.org/entity/${id}` } })) } })
+        return response({ results: { bindings: ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8', 'Q13', 'Q14', 'Q16'].map(id => ({ place: { value: `http://www.wikidata.org/entity/${id}` } })) } })
       }
       const ids = parsed.searchParams.get('ids').split('|')
       return response({ entities: Object.fromEntries(ids.filter(id => entities[id]).map(id => [id, entities[id]])) })
     })
     const result = await loadLocations('en')
     const byId = Object.fromEntries(result.items.map(item => [item.id, item]))
-    expect(byId.Q1.state).toEqual({ id: 'Q1', label: 'State', limited: false })
-    expect(byId.Q2.state).toEqual({ id: 'Q1', label: 'State', limited: false })
-    for (const id of ['Q3', 'Q4', 'Q6', 'Q7']) {
+    const state = { id: 'Q1', label: 'State', limited: false, flagFile: 'Flag.svg' }
+    expect(byId.Q1.state).toEqual(state)
+    expect(byId.Q2.state).toEqual(state)
+    expect(byId.Q7.state).toEqual(state)
+    for (const id of ['Q3', 'Q4', 'Q6', 'Q8', 'Q14', 'Q16']) {
       expect(byId[id].state).toBeNull()
       expect(byId[id].classificationUnavailable).toBe(false)
     }
     expect(byId.Q5.classificationUnavailable).toBe(true)
+    expect(byId.Q13.classificationUnavailable).toBe(true)
     expect(result.warnings).toContain('Administrative details for Q99 are unavailable.')
   })
 
@@ -1095,6 +1244,7 @@ describe('living heritage portal', () => {
       Q31: entity('Q31', 'Belgium', { P31: [claim({ id: 'Q3624078' })] }),
       Q239: entity('Q239', 'Brussels', { P131: [claim({ id: 'Q31' })] }),
       Q9337: entity('Q9337', 'Flanders', { P131: [claim({ id: 'Q31' })] }),
+      Q8: entity('Q8', 'Direct country', { P17: [claim({ id: 'Q31' })] }),
       Q9: entity('Q9', 'Other area'),
       Q1: entity('Q1', 'Practice')
     }
@@ -1104,8 +1254,10 @@ describe('living heritage portal', () => {
       if (parsed.hostname === 'query.wikidata.org') {
         const query = parsed.searchParams.get('query')
         if (query.startsWith('SELECT DISTINCT ?place')) {
-          expect(query).toContain('?place wdt:P131* wd:Q31.')
-          return response({ results: { bindings: ['Q31', 'Q239', 'Q9337', 'Q9'].map(id => ({ place: { value: `http://www.wikidata.org/entity/${id}` } })) } })
+          const directCountry = query.includes('?place wdt:P17 wd:Q31.')
+          if (!directCountry) expect(query).toContain('?place wdt:P131* wd:Q31.')
+          const ids = directCountry ? ['Q8'] : ['Q31', 'Q239', 'Q9337', 'Q9']
+          return response({ results: { bindings: ids.map(id => ({ place: { value: `http://www.wikidata.org/entity/${id}` } })) } })
         }
         itemQueries.push(query)
         return response({ results: { bindings: [{ item: { value: 'http://www.wikidata.org/entity/Q1' } }] } })
@@ -1119,6 +1271,7 @@ describe('living heritage portal', () => {
       expect(query).toContain('VALUES ?place { wd:Q31')
       expect(query).toContain('wd:Q239')
       expect(query).toContain('wd:Q9337')
+      expect(query).toContain('wd:Q8')
       expect(query).not.toContain('wd:Q9 ')
     })
     expect(result.items.map(item => item.id)).toEqual(['Q1'])
@@ -1153,6 +1306,7 @@ describe('living heritage portal', () => {
       const ids = parsed.searchParams.get('ids').split('|')
       return response({ entities: Object.fromEntries(ids.map(id => [id, entities[id]])) })
     })
+
     const inventoryProgress = jest.fn()
     await loadInventories('en', undefined, inventoryProgress)
     expect(inventoryProgress).toHaveBeenCalledWith([expect.objectContaining({ id: 'Q2' })], 1)
@@ -1160,6 +1314,30 @@ describe('living heritage portal', () => {
     const result = await loadCollection('inventory', 'Q2', 'en', undefined, collectionProgress)
     expect(collectionProgress).toHaveBeenCalledWith([expect.objectContaining({ id: 'Q1' })], 1)
     expect(result.items[0].inventories[0].label).toBe('Inventory')
+  })
+
+  it('prefers inventory logos and falls back to images when no usable logo exists', async () => {
+    const entities = {
+      Q1: entity('Q1', 'Both', { P154: [claim('Logo.svg')], P18: [claim('Photo.jpg')] }),
+      Q2: entity('Q2', 'Photo only', { P18: [claim('Fallback.jpg')] }),
+      Q3: entity('Q3', 'Deprecated logo', { P154: [claim('Old.svg', { rank: 'deprecated' })], P18: [claim('Current.jpg')] }),
+      Q4: entity('Q4', 'No image'),
+      Q5: entity('Q5', 'Preferred logo', { P154: [claim('Normal.svg'), claim('Preferred.svg', { rank: 'preferred' })] }),
+      Q6: entity('Q6', 'Empty logo', { P154: [claim('  ')], P18: [claim('Other.jpg')] })
+    }
+    global.fetch = jest.fn(async url => {
+      const parsed = new URL(url)
+      if (parsed.hostname === 'query.wikidata.org') {
+        return response({ results: { bindings: Object.keys(entities).map(id => ({ inventory: { value: `http://www.wikidata.org/entity/${id}` } })) } })
+      }
+      const ids = parsed.searchParams.get('ids').split('|')
+      return response({ entities: Object.fromEntries(ids.map(id => [id, entities[id]])) })
+    })
+    const progress = jest.fn()
+    const result = await loadInventories('en', undefined, progress)
+    const files = Object.fromEntries(result.items.map(item => [item.id, item.imageFile]))
+    expect(files).toEqual({ Q1: 'Logo.svg', Q2: 'Fallback.jpg', Q3: 'Current.jpg', Q4: '', Q5: 'Preferred.svg', Q6: 'Other.jpg' })
+    expect(progress).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ id: 'Q1', imageFile: 'Logo.svg' })]), 6)
   })
 
   it('retains individual non-deprecated inscriptions and their source information', async () => {
