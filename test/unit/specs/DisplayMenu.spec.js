@@ -30,4 +30,16 @@ describe('topic display menus', () => {
     expect(onChange).toHaveBeenCalledWith({ id: 2, text: 'topic_page.Works.displayMenuOptionMap' })
     vm.$destroy()
   })
+
+  it('offers card grid only when enabled', () => {
+    const vm = new (Vue.extend(DisplayMenu))({ propsData: { cardGrid: true } })
+    const onChange = jest.fn()
+    vm.$on('doDisplayChange', onChange)
+    vm.$mount()
+    const options = vm.$el.querySelectorAll('.options a')
+    expect(options.length).toBe(3)
+    options[2].click()
+    expect(onChange).toHaveBeenCalledWith({ id: 3, text: 'LivingHeritage.cardGrid' })
+    vm.$destroy()
+  })
 })

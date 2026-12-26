@@ -75,6 +75,7 @@
 </template>
 
 <script>
+import { withPortalContext } from '@/common/portalNavigation'
 import HeaderLink from "@/components/HeaderLink";
 export default {
   name: "WikidataItem",
@@ -235,7 +236,7 @@ export default {
     // },
     getStatementURL(value) {
       if (value.id) {
-        return "/" + value.id + "?language=" + this.$i18n.locale;
+        return withPortalContext("/" + value.id + "?language=" + this.$i18n.locale, this.$route);
       } else {
         return value.url;
       }

@@ -19,6 +19,7 @@
 
 <script>
 
+import { withPortalContext } from '@/common/portalNavigation'
 import axios from "axios";
 import wdk from 'wikidata-sdk';
 
@@ -73,7 +74,7 @@ SELECT DISTINCT ?subject ?subjectLabel ?object ?objectLabel ?property ?propertyL
   },
   methods: {
     getItemURL(value) {
-      return "/" + value + "?language=" + this.$i18n.locale;
+      return withPortalContext("/" + value + "?language=" + this.$i18n.locale, this.$route);
     }
   }
 }

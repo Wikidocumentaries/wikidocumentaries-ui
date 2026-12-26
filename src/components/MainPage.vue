@@ -14,6 +14,11 @@
                 <TopicSearchBox class="topic-search-box"></TopicSearchBox>
                 <UILanguageMenu class="language-menu"></UILanguageMenu>
             </div>
+            <nav v-if="$route.meta.heritageTopic" class="portal-context" aria-label="Living Heritage Box">
+                <router-link :to="portalReturn">{{ $t('LivingHeritage.backToCollection') }}</router-link>
+                <router-link :to="{ name: 'heritage-home', query: { language: $i18n.locale } }">Living Heritage Box</router-link>
+                <router-link :to="{ name: 'TopicPage', params: { wikidata: $route.params.wikidata }, query: { language: $i18n.locale } }" v-if="$route.params.wikidata">{{ $t('LivingHeritage.openWikidocumentaries') }}</router-link>
+            </nav>
           <component
               v-bind:is="currentTabComponentName"
               class="tab">
@@ -37,6 +42,7 @@ import TopicPage from '@/components/topic_page/HomePage'
 import WaitPage from '@/components/WaitPage'
 import TopicSearchBox from '@/components/TopicSearchBox'
 import UILanguageMenu from '@/components/menu/UILanguageMenu'
+import { portalReturnPath } from '@/common/portalNavigation'
 
 function routeParams(to) {
     return {
@@ -47,8 +53,8 @@ function routeParams(to) {
 }
 
 function isCanonicalNavigation(to, from) {
-    return from.path.indexOf('/wikipedia/') === 0 &&
-        to.name === 'TopicPage' &&
+    return (from.path.indexOf('/wikipedia/') === 0 || from.name === 'heritage-wikipedia') &&
+        (to.name === 'TopicPage' || to.name === 'heritage-topic') &&
         to.params.wikidata === store.state.wikidocumentaries.wikidataId &&
         routeParams(to).language === routeParams(from).language;
 }
@@ -72,6 +78,12 @@ export default {
     computed: {
         wikidocumentariesDataState () {
             return this.$store.state.wikidocumentariesDataState;
+        },
+        portalReturn () {
+            const path = portalReturnPath(this.$route.query.from)
+            return path === '/portals/living-heritage'
+                ? { name: 'heritage-home', query: { language: this.$i18n.locale } }
+                : path
         },
     },
     components: {
@@ -102,11 +114,11 @@ export default {
     },
     methods: {
         canonicalizeWikipediaRoute(to, language, loading) {
-            if (to.path.indexOf('/wikipedia/') !== 0) return;
+            if (to.path.indexOf('/wikipedia/') !== 0 && to.name !== 'heritage-wikipedia') return;
             loading.then(data => {
                 if (!data || !data.wikidata || this.$route.fullPath !== to.fullPath) return;
                 this.$router.replace({
-                    name: 'TopicPage',
+                    name: to.name === 'heritage-wikipedia' ? 'heritage-topic' : 'TopicPage',
                     params: { wikidata: data.wikidata.id },
                     query: Object.assign({}, to.query, { language }),
                     hash: to.hash
@@ -122,6 +134,14 @@ export default {
 
 <!-- Add "scoped" attribute to limit CSS to this component only -->
 <style scoped>
+
+.portal-context {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.2em;
+    padding: 12px 20px;
+    background: var(--main-modal-color);
+}
 
 .stripe {
     flex: 1 0 100%;

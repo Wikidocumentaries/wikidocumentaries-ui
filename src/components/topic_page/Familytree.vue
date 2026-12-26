@@ -34,6 +34,7 @@
 <script>
 
 import ToolbarMenu from '@/components/menu/ToolbarMenu'
+import { withPortalContext } from '@/common/portalNavigation'
 import axios from 'axios'
 import wdk from 'wikidata-sdk'
 
@@ -150,7 +151,7 @@ LIMIT 50
             this.$router.push({ target });
         },
         getItemURL(value) {
-            return "/" + value + "?language=" + this.$i18n.locale;
+            return withPortalContext("/" + value + "?language=" + this.$i18n.locale, this.$route);
         }
     }
 }
@@ -187,12 +188,6 @@ LIMIT 50
 /* .gallery-item:hover * {
     transition: opacity height 80ms ease-in;
 } */
-
-.gallery-item:hover .gallery-image {
-    -webkit-filter: grayscale(100%);
-    filter: grayscale(100%);
-    opacity: 0.5;
-}
 
 .thumb-title {
     font-family: barlow condensed;

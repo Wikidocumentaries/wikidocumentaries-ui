@@ -13,6 +13,7 @@
 </template>
 
 <script>
+import { withPortalContext } from '@/common/portalNavigation'
 
 import debounce from 'debounce'
 import jsonp from 'jsonp'
@@ -71,7 +72,7 @@ export default {
             //this.$router.push('/Vapaamuurarin_hauta');
         },
         getTopicURL: function(topic) {
-            return "/" + topic.wikidata + "?language=" + this.$i18n.locale;
+            return withPortalContext("/" + topic.wikidata + "?language=" + this.$i18n.locale, this.$route);
         },
         searchFromWikipedia: function(topicInputValue) {
             //console.log("searchFromWikipedia");

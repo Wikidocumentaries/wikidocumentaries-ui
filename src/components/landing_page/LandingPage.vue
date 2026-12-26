@@ -20,6 +20,7 @@
       Photo (cropped): <a href="https://commons.wikimedia.org/wiki/File:GALIMANTAPA.jpg">Gali Mantapa, Chitradurga Fort, India</a> by Basavarajmin21, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed">CC BY-SA 4.0</a>. The image is the winner of the Wiki Loves Monuments India 2021 contest. Read more about the <a :href="'/Q97440924?language=' + this.$i18n.locale">Temple in Chitradurga.</a>
     </div>
     <div class="site-info">
+      <router-link :to="{ name: 'heritage-home', query: { language: $i18n.locale } }">{{ $t('LivingHeritage.explore') }}</router-link>
       <div class="subtitle">{{ $t('LandingPage.titleDescription') }}</div>
       <div class="description">{{ $t('LandingPage.description') }}</div>
       <div class="subtitle topic">{{ $t('LandingPage.titleStatus') }}</div>

@@ -6,7 +6,7 @@
 
             <div class="search-results">
                 <div :class="[shouldShowMenu ? 'dropdown-content' : 'dropdown-content-hide']">
-                    <router-link v-for="(topic, i) in topics" :key="topic.localId" :class="{ 'is-active': i === arrowCounter }" :to="topic.internalLink"><span class="topic-title">{{ topic.wikipage }}</span><br><span class="topic-summary">{{ getSummary(topic) }}</span></router-link>
+                    <router-link v-for="(topic, i) in topics" :key="topic.localId" :class="{ 'is-active': i === arrowCounter }" :to="contextUrl(topic.internalLink)"><span class="topic-title">{{ topic.wikipage }}</span><br><span class="topic-summary">{{ getSummary(topic) }}</span></router-link>
                     <!--a slot="menu-link" :href="showMoreLink" class="menu-link" target="_blank">{{ $t('LandingPage.showMore') }}</a-->
                     <a slot="menu-link" :href="newLink" class="menu-link" target="_blank">{{ $t('LandingPage.createNew') }}</a>
                 </div>
@@ -19,6 +19,7 @@
 
 import debounce from 'debounce'
 import jsonp from 'jsonp'
+import { withPortalContext } from '@/common/portalNavigation'
 
 
 export default {
@@ -44,6 +45,9 @@ export default {
         }
     },
     methods: {
+        contextUrl(path) {
+            return withPortalContext(path, this.$route);
+        },
         showMenu(boolean) {
             this.shouldShowMenu = boolean;
             this.arrowCounter = -1;
@@ -91,7 +95,7 @@ export default {
             }
         },
         pickResult: function() {
-            this.$router.push(this.topics[this.arrowCounter].internalLink);
+            this.$router.push(this.contextUrl(this.topics[this.arrowCounter].internalLink));
         },
         searchFromWikipedia: function(topicInputValue) {
             var url = "https://" + this.$i18n.locale + ".wikipedia.org/w/api.php?action=opensearch&search=" +

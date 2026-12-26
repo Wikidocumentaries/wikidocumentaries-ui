@@ -32,6 +32,7 @@ export default {
   --main-purple: #a74e77;
   --main-blue: #008aad;
   --main-green: #69a656;
+  --color-blend-image-opacity: 1;
   --main-red-dim: #e6cbc6;
   --main-blue-dim: #c0d9df;
   --main-yellow-dim: #f1e8d3;
@@ -668,6 +669,7 @@ i.wikiglyph {
   position: relative;
   cursor: pointer;
   background: var(--main-blue);
+  isolation: isolate;
 }
 
 .gallery-item * {
@@ -682,10 +684,12 @@ i.wikiglyph {
   object-fit: cover;
 }
 
-.gallery-item:hover .gallery-image {
-  -webkit-filter: grayscale(100%);
-  filter: grayscale(100%);
-  opacity: 0.5;
+.gallery-item:hover .gallery-image,
+.gallery-item:focus-within .gallery-image {
+  -webkit-filter: grayscale(100%) brightness(1.5);
+  filter: grayscale(100%) brightness(1.5);
+  mix-blend-mode: multiply;
+  opacity: var(--color-blend-image-opacity);
 }
 
 .gallery-item:hover * {
@@ -712,7 +716,8 @@ i.wikiglyph {
 }
 
 .listrow {
-  padding-bottom: 3px;
+  padding-bottom: 0.5em;
+  line-height: 1.3em;
   -webkit-column-break-inside: avoid;
 }
 
@@ -1002,6 +1007,20 @@ i.wikiglyph {
   flex: auto;
   display: flex;
   flex-direction: column;
+}
+
+.grid-items > .grid-item {
+  isolation: isolate;
+}
+
+.grid-items > .grid-item:hover, .grid-items > .grid-item:focus-within {
+  background: var(--main-blue);
+}
+
+.grid-items > .grid-item:hover .thumb-image, .grid-items > .grid-item:focus-within .thumb-image {
+  filter: grayscale(100%) brightness(1.5);
+  mix-blend-mode: multiply;
+  opacity: var(--color-blend-image-opacity);
 }
 
 .grid-item:hover * {

@@ -20,6 +20,36 @@ visible attribution. The tile service is best-effort and intended for light use;
 production deployments must follow the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/)
 or configure an appropriate tile provider in `src/common/baseMapStyle.js`.
 
+## Living Heritage Box
+
+The portal is available at `/portals/living-heritage`. Its locations, inventories,
+and UNESCO lists use live Wikidata queries across the world; results reflect the
+available Wikidata statements and may be incomplete. Large collections load
+progressively. List, Gallery and Card grid views are available. Cards include
+available collection details. Gallery and Card grid images show Commons
+attribution when attribution metadata is available.
+
+The directories and collection pages use the topic toolbar and shared List and
+Gallery layouts. The toolbar search filters the loaded results, sorting orders
+them alphabetically or in reverse, Show more reveals the next batch, and Show
+all reveals all matching results. Inventory directory country groups use
+responsive columns in List view.
+Inventory directory country groups and their contents are sorted separately.
+Locations are grouped by unambiguous administrative paths to sovereign states;
+unclassified or ambiguous places remain separate. UNESCO results can be grouped
+by UNESCO list, inscription country or recorded inscription year. Individual
+inventory and location pages open in Card grid; the directories and UNESCO page
+open in List view.
+Location, inventory and UNESCO collection lists show names,
+descriptions and recorded countries; Card grid retains fuller collection details.
+List entries show available square thumbnails and include a Wikidata link that
+opens in a new tab.
+For UNESCO lists, countries come only from the UNESCO inscription qualifiers.
+
+Links from a collection keep its portal context on topic pages; the navigation
+also offers a return to the collection and a link to ordinary Wikidocumentaries.
+Portal data is fetched directly from Wikidata and Commons; topic pages also
+require the Wikidocumentaries API described below.
 
 ## Build Setup
 
