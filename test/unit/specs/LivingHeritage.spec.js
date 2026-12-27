@@ -19,11 +19,13 @@ const response = data => ({ ok: true, json: async () => data })
 
 describe('living heritage portal', () => {
   const translate = Vue.prototype.$t
+  const translateChoice = Vue.prototype.$tc
   const router = Vue.prototype.$router
   const route = Vue.prototype.$route
   const routerLink = Vue.options.components.RouterLink
   beforeAll(() => {
     Vue.prototype.$t = key => key
+    Vue.prototype.$tc = (key, count) => `${count} ${count === 1 ? 'element' : 'elements'}.`
     Vue.prototype.$route = { meta: {}, query: {} }
     Vue.prototype.$router = {
       resolve: to => ({ href: typeof to === 'string' ? to : `/${to.name}/${(to.params || {}).id || (to.params || {}).wikidata || ''}?${new URLSearchParams(to.query || {})}` })
@@ -35,6 +37,7 @@ describe('living heritage portal', () => {
   })
   afterAll(() => {
     Vue.prototype.$t = translate
+    Vue.prototype.$tc = translateChoice
     Vue.prototype.$router = router
     Vue.prototype.$route = route
     if (routerLink) Vue.options.components.RouterLink = routerLink
@@ -110,6 +113,8 @@ describe('living heritage portal', () => {
       }
       writeHeritageCache(`page:${JSON.stringify(['inventories', '', 'en'])}`, oldPage)
       writeHeritageCache(`page-inventories-v2:${JSON.stringify(['inventories', '', 'en'])}`, oldPage)
+      writeHeritageCache(`page-inventories-v3:${JSON.stringify(['inventories', '', 'en'])}`, oldPage)
+      writeHeritageCache(`page-inventories-v4:${JSON.stringify(['inventories', '', 'en'])}`, oldPage)
       const inventories = jest.spyOn(heritage, 'loadInventories').mockResolvedValue({
         items: [{ id: 'Q1', label: 'New', imageFile: 'Logo.svg', countries: [] }],
         groups: [],
@@ -124,11 +129,42 @@ describe('living heritage portal', () => {
       vm.$destroy()
     })
 
+    it('reloads inventory collections cached before the v2 endpoint switch', async () => {
+      writeHeritageCache(`page:${JSON.stringify(['inventory', 'Q2', 'en'])}`, {
+        items: [], groups: [], label: 'Old', images: {}
+      })
+      const collections = jest.spyOn(heritage, 'loadCollection').mockResolvedValue({
+        items: [], groups: [], label: 'New', warnings: []
+      })
+      const vm = mountPortal()
+      await settle()
+      expect(collections).toHaveBeenCalledTimes(1)
+      expect(vm.collectionLabel).toBe('New')
+      expect(vm.cached).toBe(false)
+      vm.$destroy()
+    })
+
+    it('reloads UNESCO results cached before the v2 endpoint switch', async () => {
+      writeHeritageCache(`page:${JSON.stringify(['unesco', '', 'en'])}`, {
+        items: [], groups: [], label: 'Old', images: {}
+      })
+      const collections = jest.spyOn(heritage, 'loadCollection').mockResolvedValue({
+        items: [], groups: [], label: 'New', warnings: []
+      })
+      const vm = mountPortal('unesco', '')
+      await settle()
+      expect(collections).toHaveBeenCalledWith('unesco', '', 'en', expect.anything(), expect.any(Function))
+      expect(vm.collectionLabel).toBe('New')
+      expect(vm.cached).toBe(false)
+      vm.$destroy()
+    })
+
     it('reloads location pages cached before country grouping changes', async () => {
       const oldPage = { items: [], groups: [], label: '', images: {} }
       for (const [page, id] of [['locations', ''], ['location', 'Q1']]) {
         writeHeritageCache(`page:${JSON.stringify([page, id, 'en'])}`, oldPage)
         writeHeritageCache(`page-locations-v2:${JSON.stringify([page, id, 'en'])}`, oldPage)
+        writeHeritageCache(`page-locations-v3:${JSON.stringify([page, id, 'en'])}`, oldPage)
       }
       const locations = jest.spyOn(heritage, 'loadLocations').mockResolvedValue({ items: [], warnings: [] })
       const collections = jest.spyOn(heritage, 'loadCollection').mockResolvedValue({ items: [], warnings: [] })
@@ -205,7 +241,7 @@ describe('living heritage portal', () => {
       const collections = jest.spyOn(heritage, 'loadCollection').mockImplementation(async () => result())
       jest.spyOn(heritage, 'loadImages').mockResolvedValue({ 'Example.jpg': image })
       const warning = jest.spyOn(console, 'warn').mockImplementation(() => {})
-      const key = `living-heritage-v1:page:${JSON.stringify(['inventory', 'Q2', 'en'])}`
+      const key = `living-heritage-v1:page-inventory-v2:${JSON.stringify(['inventory', 'Q2', 'en'])}`
       window.sessionStorage.setItem(key, '{invalid')
       const vm = mountPortal()
       await settle()
@@ -500,6 +536,33 @@ describe('living heritage portal', () => {
     expect(wikidataLink.getAttribute('aria-label')).toBe('LivingHeritage.viewWikidata: Practice')
     expect(wikidataLink.getAttribute('target')).toBe('_blank')
     expect(wikidataLink.querySelector('svg').getAttribute('fill')).toBe('currentColor')
+    vm.$destroy()
+  })
+
+  it('shows italic element counts after punctuated inventory descriptions', async () => {
+    const vm = new (Vue.extend(Portal))({
+      components: { MainToolbar: { render: h => h('div') } },
+      methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
+      beforeCreate () {
+        this.$i18n = { locale: 'en' }
+        this.$route = { meta: { heritagePage: 'inventories' }, query: {}, params: {}, fullPath: '/inventories' }
+      }
+    }).$mount()
+    const items = [
+      { id: 'Q1', label: 'One', description: 'A description', elementCount: 1 },
+      { id: 'Q2', label: 'Many', description: 'Already complete.', elementCount: 12 },
+      { id: 'Q3', label: 'Without description', elementCount: 2 },
+      { id: 'Q4', label: 'Unavailable count', description: 'Unknown' }
+    ]
+    vm.groups = [{ id: 'other', label: 'Other', items }]
+    await Vue.nextTick()
+    const rowFor = label => [...vm.$el.querySelectorAll('.listrow')].find(row => row.querySelector('b').textContent === label)
+    const text = row => row.textContent.replace(/\s+/g, ' ').trim()
+    expect(text(rowFor('One'))).toBe('One A description. 1 element.')
+    expect(rowFor('One').querySelector('i').textContent).toBe('1 element.')
+    expect(text(rowFor('Many'))).toBe('Many Already complete. 12 elements.')
+    expect(text(rowFor('Without description'))).toBe('Without description 2 elements.')
+    expect(rowFor('Unavailable count').querySelector('i')).toBeNull()
     vm.$destroy()
   })
 
@@ -1149,7 +1212,7 @@ describe('living heritage portal', () => {
   it('loads all matching locations and reports a partial query failure', async () => {
     let queries = 0
     global.fetch = jest.fn(async url => {
-      if (url.startsWith('https://query.wikidata.org/')) {
+      if (url.startsWith('https://query-next.wikidata.org/')) {
         queries++
         if (queries === 1) throw new Error('offline')
         return response({ results: { bindings: [{ place: { value: 'http://www.wikidata.org/entity/Q33' } }] } })
@@ -1165,7 +1228,7 @@ describe('living heritage portal', () => {
   })
 
   it('reports missing entity details instead of silently omitting results', async () => {
-    global.fetch = jest.fn(async url => url.startsWith('https://query.wikidata.org/')
+    global.fetch = jest.fn(async url => url.startsWith('https://query-next.wikidata.org/')
       ? response({ results: { bindings: [{ place: { value: 'http://www.wikidata.org/entity/Q33' } }] } })
       : response({ entities: {} }))
     const result = await loadLocations('en')
@@ -1193,7 +1256,7 @@ describe('living heritage portal', () => {
     }
     global.fetch = jest.fn(async url => {
       const parsed = new URL(url)
-      if (parsed.hostname === 'query.wikidata.org') {
+      if (parsed.hostname === 'query-next.wikidata.org') {
         return response({ results: { bindings: ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8', 'Q13', 'Q14', 'Q16'].map(id => ({ place: { value: `http://www.wikidata.org/entity/${id}` } })) } })
       }
       const ids = parsed.searchParams.get('ids').split('|')
@@ -1225,7 +1288,7 @@ describe('living heritage portal', () => {
     }
     global.fetch = jest.fn(async url => {
       const parsed = new URL(url)
-      if (parsed.hostname === 'query.wikidata.org') {
+      if (parsed.hostname === 'query-next.wikidata.org') {
         return response({ results: { bindings: ['Q1246', 'Q219060', 'Q223'].map(id => ({ place: { value: `http://www.wikidata.org/entity/${id}` } })) } })
       }
       const ids = parsed.searchParams.get('ids').split('|')
@@ -1251,7 +1314,7 @@ describe('living heritage portal', () => {
     const itemQueries = []
     global.fetch = jest.fn(async url => {
       const parsed = new URL(url)
-      if (parsed.hostname === 'query.wikidata.org') {
+      if (parsed.hostname === 'query-next.wikidata.org') {
         const query = parsed.searchParams.get('query')
         if (query.startsWith('SELECT DISTINCT ?place')) {
           const directCountry = query.includes('?place wdt:P17 wd:Q31.')
@@ -1282,7 +1345,7 @@ describe('living heritage portal', () => {
   it('warns when subdivision lookup fails while still loading direct country results', async () => {
     global.fetch = jest.fn(async url => {
       const parsed = new URL(url)
-      if (parsed.hostname === 'query.wikidata.org') {
+      if (parsed.hostname === 'query-next.wikidata.org') {
         if (parsed.searchParams.get('query').startsWith('SELECT DISTINCT ?place')) throw new Error('offline')
         return response({ results: { bindings: [{ item: { value: 'http://www.wikidata.org/entity/Q1' } }] } })
       }
@@ -1295,13 +1358,25 @@ describe('living heritage portal', () => {
     expect(result.warnings).toEqual([expect.stringContaining('Subdivision lookup failed')])
   })
 
+  it('reports location endpoint failures without falling back to v1', async () => {
+    global.fetch = jest.fn(async () => ({ ok: false, status: 429 }))
+    await expect(loadLocations('en')).rejects.toThrow('query-next.wikidata.org returned HTTP 429')
+    await expect(loadCollection('location', 'Q33', 'en')).rejects.toThrow('query-next.wikidata.org returned HTTP 429')
+    expect(global.fetch.mock.calls.every(([url]) => new URL(url).hostname === 'query-next.wikidata.org')).toBe(true)
+  })
+
   it('reports inventory and collection progress before their final metadata loads', async () => {
     const entities = { Q1: entity('Q1', 'Practice', { P3259: [claim({ id: 'Q2' })] }), Q2: entity('Q2', 'Inventory') }
     global.fetch = jest.fn(async url => {
       const parsed = new URL(url)
-      if (parsed.hostname === 'query.wikidata.org') {
-        const key = parsed.searchParams.get('query').includes('?inventory WHERE') ? 'inventory' : 'item'
-        return response({ results: { bindings: [{ [key]: { value: `http://www.wikidata.org/entity/${key === 'item' ? 'Q1' : 'Q2'}` } }] } })
+      if (parsed.hostname === 'query-next.wikidata.org') {
+        const query = parsed.searchParams.get('query')
+        if (query.includes('COUNT(DISTINCT ?item)')) {
+          expect(query).toContain(heritage.inventoryPattern('?inventory'))
+          expect(query).toContain('GROUP BY ?inventory')
+          return response({ results: { bindings: [{ inventory: { value: 'http://www.wikidata.org/entity/Q2' }, count: { value: '1' } }] } })
+        }
+        return response({ results: { bindings: [{ item: { value: 'http://www.wikidata.org/entity/Q1' } }] } })
       }
       const ids = parsed.searchParams.get('ids').split('|')
       return response({ entities: Object.fromEntries(ids.map(id => [id, entities[id]])) })
@@ -1309,7 +1384,7 @@ describe('living heritage portal', () => {
 
     const inventoryProgress = jest.fn()
     await loadInventories('en', undefined, inventoryProgress)
-    expect(inventoryProgress).toHaveBeenCalledWith([expect.objectContaining({ id: 'Q2' })], 1)
+    expect(inventoryProgress).toHaveBeenCalledWith([expect.objectContaining({ id: 'Q2', elementCount: 1 })], 1)
     const collectionProgress = jest.fn()
     const result = await loadCollection('inventory', 'Q2', 'en', undefined, collectionProgress)
     expect(collectionProgress).toHaveBeenCalledWith([expect.objectContaining({ id: 'Q1' })], 1)
@@ -1327,8 +1402,8 @@ describe('living heritage portal', () => {
     }
     global.fetch = jest.fn(async url => {
       const parsed = new URL(url)
-      if (parsed.hostname === 'query.wikidata.org') {
-        return response({ results: { bindings: Object.keys(entities).map(id => ({ inventory: { value: `http://www.wikidata.org/entity/${id}` } })) } })
+      if (parsed.hostname === 'query-next.wikidata.org') {
+        return response({ results: { bindings: Object.keys(entities).map(id => ({ inventory: { value: `http://www.wikidata.org/entity/${id}` }, count: { value: '2' } })) } })
       }
       const ids = parsed.searchParams.get('ids').split('|')
       return response({ entities: Object.fromEntries(ids.map(id => [id, entities[id]])) })
@@ -1338,6 +1413,13 @@ describe('living heritage portal', () => {
     const files = Object.fromEntries(result.items.map(item => [item.id, item.imageFile]))
     expect(files).toEqual({ Q1: 'Logo.svg', Q2: 'Fallback.jpg', Q3: 'Current.jpg', Q4: '', Q5: 'Preferred.svg', Q6: 'Other.jpg' })
     expect(progress).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ id: 'Q1', imageFile: 'Logo.svg' })]), 6)
+  })
+
+  it('rejects invalid inventory count responses instead of showing misleading counts', async () => {
+    global.fetch = jest.fn(async () => response({ results: { bindings: [
+      { inventory: { value: 'http://www.wikidata.org/entity/Q2' }, count: { value: 'invalid' } }
+    ] } }))
+    await expect(loadInventories('en')).rejects.toThrow('Unexpected Wikidata inventory count response')
   })
 
   it('retains individual non-deprecated inscriptions and their source information', async () => {
@@ -1356,7 +1438,7 @@ describe('living heritage portal', () => {
     const entities = { Q1: item, Q2: entity('Q2', 'Inventory'), Q33: entity('Q33', 'Finland'), Q34: entity('Q34', 'Sweden'), Q35: entity('Q35', 'Denmark'), Q44: entity('Q44', 'Tradition') }
     global.fetch = jest.fn(async url => {
       const parsed = new URL(url)
-      if (parsed.hostname === 'query.wikidata.org') {
+      if (parsed.hostname === 'query-next.wikidata.org') {
         expect(parsed.searchParams.get('query')).toContain('wd:Q2')
         return response({ results: { bindings: [{ item: { value: 'http://www.wikidata.org/entity/Q1' } }] } })
       }
@@ -1373,6 +1455,21 @@ describe('living heritage portal', () => {
     ])
     expect(result.items[0].types).toEqual([{ id: 'Q44', label: 'Tradition' }])
     await expect(loadCollection('inventory', 'Q2} UNION {', 'en')).rejects.toThrow('Invalid collection')
+  })
+
+  it('reports inventory endpoint failures without falling back to v1', async () => {
+    global.fetch = jest.fn(async () => ({ ok: false, status: 429 }))
+    await expect(loadInventories('en')).rejects.toThrow('query-next.wikidata.org returned HTTP 429')
+    await expect(loadCollection('inventory', 'Q2', 'en')).rejects.toThrow('query-next.wikidata.org returned HTTP 429')
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls.every(([url]) => new URL(url).hostname === 'query-next.wikidata.org')).toBe(true)
+  })
+
+  it('reports UNESCO endpoint failures without falling back to v1', async () => {
+    global.fetch = jest.fn(async () => ({ ok: false, status: 429 }))
+    await expect(loadCollection('unesco', null, 'en')).rejects.toThrow('query-next.wikidata.org returned HTTP 429')
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(new URL(global.fetch.mock.calls[0][0]).hostname).toBe('query-next.wikidata.org')
   })
 
   it('uses only countries and precise years on UNESCO inscription statements', async () => {
@@ -1407,7 +1504,7 @@ describe('living heritage portal', () => {
     }
     global.fetch = jest.fn(async url => {
       const parsed = new URL(url)
-      if (parsed.hostname === 'query.wikidata.org') {
+      if (parsed.hostname === 'query-next.wikidata.org') {
         expect(parsed.searchParams.get('query')).toContain('wd:Q4435332')
         return response({ results: { bindings: ['Q1', 'Q6'].map(id => ({ item: { value: `http://www.wikidata.org/entity/${id}` } })) } })
       }

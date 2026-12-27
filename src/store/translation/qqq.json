@@ -46,6 +46,7 @@
 		"noUnescoList": "Heading for UNESCO items whose list classification is unavailable.",
 		"noRecordedCountry": "Heading for inventories without a recorded country in the inventory directory.",
 		"inventoryDetailsUnavailable": "Heading for inventories whose details could not be retrieved.",
+		"inventoryElementCount": "Number of Wikidata elements recorded for an inventory in the inventory directory. {count} is the number of elements. Preserve the placeholder and the plural forms separated by vertical bars.",
 		"locationGroupingNotice": "Explanation of the locations directory grouping, including its limitations regarding recognition and heritage boundaries.",
 		"unescoGroupingNotice": "Notice that a UNESCO item can appear in more than one group.",
 		"display": "Label for choosing how results are displayed.\n{{Identical|Display}}",

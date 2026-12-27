@@ -28,6 +28,10 @@ available Wikidata statements and may be incomplete. Large collections load
 progressively. List, Gallery and Card grid views are available. Cards include
 available collection details. Gallery and Card grid images show Commons
 attribution when attribution metadata is available.
+The Living Heritage Box inventory, location and UNESCO queries use WDQS v2
+(`query-next.wikidata.org`).
+Inventory list counts show distinct elements recorded in Wikidata using the
+same criteria as the individual inventory pages.
 
 Complete results and available image metadata are cached in the browser tab
 to speed up return visits. Use Refresh to fetch updated results. Failed or

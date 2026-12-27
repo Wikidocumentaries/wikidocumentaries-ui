@@ -1,4 +1,4 @@
-const QUERY_URL = 'https://query.wikidata.org/sparql'
+const WDQS_V2_QUERY_URL = 'https://query-next.wikidata.org/sparql'
 const WIKIDATA_URL = 'https://www.wikidata.org/w/api.php'
 const COMMONS_URL = 'https://commons.wikimedia.org/w/api.php'
 const ITEM_ID = /^Q[1-9]\d*$/
@@ -103,7 +103,7 @@ async function requestJson (url, params, signal, headers) {
 }
 
 async function query (sparql, signal) {
-  const data = await requestJson(QUERY_URL, { query: sparql, format: 'json' }, signal, {
+  const data = await requestJson(WDQS_V2_QUERY_URL, { query: sparql, format: 'json' }, signal, {
     Accept: 'application/sparql-results+json'
   })
   if (!data.results || !Array.isArray(data.results.bindings)) throw new Error('Unexpected Wikidata query response')
@@ -281,7 +281,19 @@ export async function loadLocations (language, signal, onProgress, within) {
 }
 
 export async function loadInventories (language, signal, onProgress) {
-  const { ids, warnings } = await queryIds([inventoryPattern('?inventory')], '?inventory', signal)
+  const rows = await query(`SELECT ?inventory (COUNT(DISTINCT ?item) AS ?count) WHERE { ${inventoryPattern('?inventory')} } GROUP BY ?inventory`, signal)
+  const counts = {}
+  rows.forEach(row => {
+    const id = idFromUri(row.inventory && row.inventory.value)
+    const value = row.count && row.count.value
+    const count = Number(value)
+    if (!id || typeof value !== 'string' || !/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(count) || counts[id] !== undefined) {
+      throw new Error('Unexpected Wikidata inventory count response')
+    }
+    counts[id] = count
+  })
+  const ids = Object.keys(counts)
+  const warnings = []
   const items = []
   await fetchEntities(ids, 'labels|descriptions|claims', signal, entities => {
     Object.keys(entities).filter(validItemId).forEach(id => {
@@ -289,6 +301,7 @@ export async function loadInventories (language, signal, onProgress) {
       if (entity.missing !== undefined) warnings.push(`Details for ${id} are unavailable.`)
       items.push({
         id,
+        elementCount: counts[id],
         label: nameFor(entity, language, id),
         description: (localizedValue(entity && entity.descriptions, language) || {}).value || '',
         imageFile: [...bestValues(entity, 'P154'), ...bestValues(entity, 'P18')]

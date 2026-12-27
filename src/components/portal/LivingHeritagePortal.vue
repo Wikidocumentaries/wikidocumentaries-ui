@@ -50,6 +50,7 @@
         :image-error="imageError"
         :is-collection="isCollection"
         :locations-directory="page === 'locations'"
+        :inventories-directory="page === 'inventories'"
         :grouped-directory="page === 'inventories' || page === 'locations'"
         :grouping-menu="page === 'unesco'"
         :grouping="grouping"
@@ -286,8 +287,10 @@ export default {
       }
     },
     cacheKey () {
-      const prefix = this.page === 'inventories' ? 'page-inventories-v3'
-        : ['locations', 'location'].includes(this.page) ? 'page-locations-v3' : 'page'
+      const prefix = this.page === 'inventories' ? 'page-inventories-v5'
+        : this.page === 'inventory' ? 'page-inventory-v2'
+          : ['locations', 'location'].includes(this.page) ? 'page-locations-v4'
+            : this.page === 'unesco' ? 'page-unesco-v2' : 'page'
       return `${prefix}:${JSON.stringify([this.page, this.$route.params.id || '', this.language])}`
     },
     refresh () {

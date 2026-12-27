@@ -83,7 +83,7 @@
             </div>
           </template>
           <template slot="list" slot-scope="{ item }">
-            <b>{{ item.label }}</b><template v-if="item.description"> {{ simpleList ? listDescription(item.description) : item.description }}</template>
+            <b>{{ item.label }}</b><template v-if="item.description"> {{ simpleList || inventoriesDirectory ? listDescription(item.description) : item.description }}</template><template v-if="inventoriesDirectory && Number.isInteger(item.elementCount)">{{ ' ' }}<i>{{ $tc('LivingHeritage.inventoryElementCount', item.elementCount, { count: item.elementCount }) }}</i></template>
           </template>
           <template slot="list-after" slot-scope="{ item }">
             <span v-if="simpleList && item.countries && item.countries.length">{{ ' ' }}<i><span v-for="(country, index) in item.countries" :key="country.id">
@@ -131,6 +131,7 @@ export default {
     imageError: { type: String, required: true },
     isCollection: { type: Boolean, required: true },
     locationsDirectory: { type: Boolean, default: false },
+    inventoriesDirectory: { type: Boolean, default: false },
     groupedDirectory: { type: Boolean, default: false },
     groupingMenu: { type: Boolean, default: false },
     grouping: { type: String, default: 'list' },

@@ -36,6 +36,7 @@
         "noUnescoList": "UNESCO list unavailable",
         "noRecordedCountry": "No recorded country",
         "inventoryDetailsUnavailable": "Inventory details unavailable",
+        "inventoryElementCount": "{count} elements. | {count} element. | {count} elements.",
         "locationGroupingNotice": "Places are grouped using Wikidata classifications, unambiguous administrative paths and, when there is no administrative parent, a single recorded country. Areas with limited recognition are listed separately. An area may appear in more than one group. This does not imply recognition or heritage boundaries.",
         "unescoGroupingNotice": "An element may appear under more than one UNESCO list, inscription country or inscription year.",
         "display": "Display",
