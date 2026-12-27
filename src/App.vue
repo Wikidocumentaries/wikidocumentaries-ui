@@ -177,6 +177,29 @@ a:hover {
   line-height: 1.2;
 }
 
+.portal-content .gallery-component > .toolbar,
+.home-page .gallery-component > .toolbar,
+.home-page .images-component > .toolbar,
+.home-page .wikipedia > .toolbar,
+.home-page .Wikidata > .toolbar {
+  position: sticky;
+  top: var(--site-sticky-offset, 0px);
+  z-index: 20;
+  background: white;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  transition: top 220ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-content .gallery-component > .toolbar,
+  .home-page .gallery-component > .toolbar,
+  .home-page .images-component > .toolbar,
+  .home-page .wikipedia > .toolbar,
+  .home-page .Wikidata > .toolbar {
+    transition: none;
+  }
+}
+
 .toolbar-item {
   height: 100%;
   position: relative;
@@ -425,6 +448,7 @@ a:hover {
 
   .row.expanded {
     flex-direction: column;
+    overflow: visible;
   }
 
   .expanded .text-container {
@@ -539,6 +563,53 @@ td figure > a > img {
 .text-container {
   overflow: hidden;
   padding-bottom: 45px;
+}
+
+.topic-reading-section {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-height: 350px;
+}
+
+.topic-reading-section.is-expanded {
+  max-height: none;
+}
+
+.topic-reading-section > .toolbar {
+  flex: 0 0 auto;
+}
+
+.topic-reading-section > .text-container {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+}
+
+.topic-reading-section.is-expanded > .text-container {
+  overflow: visible;
+}
+
+.section-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 45px;
+  height: 45px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.toolbar-item:hover > .section-toggle {
+  color: white;
+}
+
+.toolbar-item:focus-within .tooltip {
+  visibility: visible;
+  opacity: 1;
 }
 
 .mw-reflink-text {

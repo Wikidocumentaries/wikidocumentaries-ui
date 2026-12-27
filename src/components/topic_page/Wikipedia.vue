@@ -1,5 +1,5 @@
 <template>
-  <div class="wikipedia">
+  <div class="wikipedia topic-reading-section" :class="{ 'is-expanded': isExpanded }">
     <div class="toolbar">
       <h1 class="header-title">{{ $t('topic_page.Wikipedia.headerTitle') }}</h1>
       <ArticleLanguageMenu
@@ -23,7 +23,7 @@
         icon="wikiglyph-plus"
       ></HeaderLink>
     </div>
-    <div :class="[isExpanded ? 'expanded' : '']" class="text-container">
+    <div id="article-content" :class="[isExpanded ? 'expanded' : '']" class="text-container">
       <div v-if="wikipedia.wikipediaURL" class="text wiki-html" @click="onArticleLinkClick">
         <div class="excerpt" v-html="articleHtml(wikipedia.excerptHTML)"></div>
         <div class="remain" v-html="articleHtml(wikipedia.remainingHTML)"></div>
@@ -36,14 +36,14 @@
     :currentLanguage="this.language"
     ></Links> -->
     </div>
-    <div class="haze" id="wp">
+    <div class="haze">
       <div class="toolbar-item block">
-        <a @click="isExpanded = !isExpanded" class="toolbar-item-a">
+        <button type="button" class="section-toggle toolbar-item-a" :aria-expanded="isExpanded.toString()" aria-controls="article-content" :aria-label="$t(isExpanded ? 'general.collapse' : 'general.expand')" @click="isExpanded = !isExpanded">
           <i
             class="wikiglyph"
             :class="[isExpanded ? 'wikiglyph-caret-up' : 'wikiglyph-caret-down']"
           ></i>
-        </a>
+        </button>
         <span v-if="isExpanded == false" class="tooltip">{{ $t('general.expand') }}</span>
         <span v-else class="tooltip">{{ $t('general.collapse') }}</span>
       </div>
@@ -175,6 +175,17 @@ export default {
 
 <!-- Add "scoped" attribute to limit CSS to this component only -->
 <style scoped>
+.wikipedia {
+  max-width: 900px;
+  margin: auto;
+}
+
+@media (min-width: 980px) {
+  .text-container:not(.expanded) >>> figure {
+    margin-left: 20px;
+  }
+}
+
 .expander {
   width: 100%;
   padding-top: 0;

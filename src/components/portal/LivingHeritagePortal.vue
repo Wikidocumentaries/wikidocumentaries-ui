@@ -1,13 +1,14 @@
 <template>
-  <div :class="{ 'portal-home': page === 'home' }">
-    <MainToolbar />
-    <nav class="portal-nav" :aria-label="$t('LivingHeritage.name')">
-      <router-link :to="portalLink('home')">{{ $t('LivingHeritage.name') }}</router-link>
-      <router-link :to="portalLink('locations')">{{ $t('LivingHeritage.locations') }}</router-link>
-      <router-link :to="portalLink('inventories')">{{ $t('LivingHeritage.inventories') }}</router-link>
-      <router-link :to="portalLink('unesco')">{{ $t('LivingHeritage.unesco') }}</router-link>
-      <router-link :to="{ path: '/', query: languageQuery }">Wikidocumentaries</router-link>
-    </nav>
+  <SiteChrome :class="{ 'portal-home': page === 'home' }">
+    <template #navigation>
+      <nav class="portal-nav" :aria-label="$t('LivingHeritage.name')">
+        <router-link :to="portalLink('home')">{{ $t('LivingHeritage.name') }}</router-link>
+        <router-link :to="portalLink('locations')">{{ $t('LivingHeritage.locations') }}</router-link>
+        <router-link :to="portalLink('inventories')">{{ $t('LivingHeritage.inventories') }}</router-link>
+        <router-link :to="portalLink('unesco')">{{ $t('LivingHeritage.unesco') }}</router-link>
+        <router-link :to="{ path: '/', query: languageQuery }">Wikidocumentaries</router-link>
+      </nav>
+    </template>
 
     <header class="portal-hero">
       <img v-if="cover" :src="cover.url" alt="" class="portal-cover">
@@ -69,11 +70,11 @@
         @show-all="showAll"
       />
     </main>
-  </div>
+  </SiteChrome>
 </template>
 
 <script>
-import MainToolbar from '@/components/menu/MainToolbar'
+import SiteChrome from '@/components/menu/SiteChrome'
 import ImageCredit from '@/components/portal/ImageCredit'
 import HeritageListing from '@/components/portal/HeritageListing'
 import { loadLocations, loadInventories, loadCollection, loadImages, groupInventories, groupByValues } from '@/common/livingHeritage'
@@ -95,7 +96,7 @@ const ENTRANCES = [
 
 export default {
   name: 'LivingHeritagePortal',
-  components: { MainToolbar, ImageCredit, HeritageListing },
+  components: { SiteChrome, ImageCredit, HeritageListing },
   data () {
     return {
       items: [],
@@ -240,7 +241,7 @@ export default {
     }
   },
   watch: {
-    '$route.fullPath': 'load',
+    '$route.fullPath': 'onRouteChange',
     '$route' (to, from) {
       if (to.meta.heritagePage !== from.meta.heritagePage || to.params.id !== from.params.id) {
         this.mode = ['inventory', 'location'].includes(to.meta.heritagePage) ? 'grid' : 'list'
@@ -262,6 +263,9 @@ export default {
     if (this.coverController) this.coverController.abort()
   },
   methods: {
+    onRouteChange () {
+      this.load()
+    },
     changeGrouping (grouping) {
       this.grouping = grouping
       this.visibleCount = PAGE_SIZE
@@ -451,9 +455,9 @@ export default {
 
 <style scoped>
 .portal-home { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; }
-.portal-nav { display: flex; flex-wrap: wrap; gap: 1.2em; padding: 12px 20px; background: var(--main-modal-color); }
-.portal-hero { position: relative; min-height: 420px; background: var(--main-dark); color: white; }
-.portal-home .portal-hero { flex: 1 1 auto; min-height: clamp(150px, 25vh, 320px); }
+.portal-nav { display: flex; flex-wrap: wrap; gap: 1.2em; padding: 12px 20px; background: rgba(255, 255, 255, 0.92); }
+.portal-hero { position: relative; min-height: max(420px, calc(var(--site-chrome-height) + 130px)); background: var(--main-dark); color: white; }
+.portal-home .portal-hero { flex: 1 1 auto; min-height: max(clamp(150px, 25vh, 320px), calc(var(--site-chrome-height) + 100px)); }
 .portal-cover { position: absolute; width: 100%; height: 100%; object-fit: cover; }
 .portal-hero .titlebox { position: static; margin: 20px; }
 .portal-hero h1, .portal-hero p { margin: 0; }
@@ -482,7 +486,7 @@ export default {
 }
 @media (max-width: 480px) and (max-height: 700px) {
   .portal-home .portal-nav { gap: 0.3em 0.8em; padding: 8px 12px; font-size: 0.85rem; }
-  .portal-home .portal-hero { min-height: 110px; }
+  .portal-home .portal-hero { min-height: calc(var(--site-chrome-height) + 90px); }
   .portal-home .portal-hero .titlebox { margin: 10px 15px; }
   .portal-home .portal-hero .title { font-size: 1.45rem; }
   .portal-home .portal-hero .subtitle { font-size: 0.9rem; }

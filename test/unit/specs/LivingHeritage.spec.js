@@ -3,9 +3,12 @@ import * as heritage from '@/common/livingHeritage'
 import { readHeritageCache, writeHeritageCache } from '@/common/livingHeritageCache'
 import { portalArticleHtml, portalReturnPath, withPortalContext } from '@/common/portalNavigation'
 import Portal from '@/components/portal/LivingHeritagePortal'
+import SiteChrome from '@/components/menu/SiteChrome'
 import ImageCredit from '@/components/portal/ImageCredit'
 import englishMessages from '@/store/translation/en.json'
 import translatorNotes from '@/store/translation/qqq.json'
+
+jest.mock('@/components/menu/MainToolbar', () => ({ render: h => h('div') }))
 
 const { groupInventories, loadCollection, loadInventories, loadLocations, locationPatterns } = heritage
 const entity = (id, label, claims = {}) => ({ id, labels: { en: { language: 'en', value: label } }, claims })
@@ -45,6 +48,60 @@ describe('living heritage portal', () => {
   })
   afterEach(() => { delete global.fetch })
 
+  it('reveals shared navigation when scrolling up or interacting with its controls', async () => {
+    const scrollPosition = Object.getOwnPropertyDescriptor(window, 'scrollY')
+    window.scrollY = 0
+    const vm = new (Vue.extend(SiteChrome))({
+      components: { MainToolbar: { render: h => h('div', [h('div', { class: 'stripe' }), h('input')]) } }
+    }).$mount()
+    document.body.appendChild(vm.$el)
+    try {
+      Object.defineProperty(vm.$refs.mainToolbar.$el, 'offsetHeight', { value: 69 })
+      Object.defineProperty(vm.$refs.mainToolbar.$el.querySelector('.stripe'), 'offsetHeight', { value: 24 })
+      Object.defineProperty(vm.$refs.chrome, 'offsetHeight', { value: 120 })
+      vm.measure()
+      window.scrollY = 100
+      window.dispatchEvent(new Event('scroll'))
+      expect(vm.hidden).toBe(true)
+      await Vue.nextTick()
+      expect(vm.$el.style.getPropertyValue('--site-sticky-offset')).toBe('24px')
+      window.scrollY = 96
+      window.dispatchEvent(new Event('scroll'))
+      expect(vm.hidden).toBe(true)
+      window.scrollY = 90
+      window.dispatchEvent(new Event('scroll'))
+      expect(vm.hidden).toBe(false)
+      await Vue.nextTick()
+      expect(vm.$el.style.getPropertyValue('--site-sticky-offset')).toBe(`${vm.chromeHeight}px`)
+      window.scrollY = 120
+      window.dispatchEvent(new Event('scroll'))
+      expect(vm.hidden).toBe(true)
+      vm.$el.querySelector('.site-main-toolbar input').focus()
+      expect(vm.hidden).toBe(false)
+      window.scrollY = 150
+      window.dispatchEvent(new Event('scroll'))
+      expect(vm.hidden).toBe(false)
+      vm.$el.querySelector('.site-main-toolbar input').blur()
+      const dropdown = document.createElement('div')
+      dropdown.className = 'dropdown-content'
+      vm.$refs.chrome.appendChild(dropdown)
+      window.scrollY = 180
+      window.dispatchEvent(new Event('scroll'))
+      expect(vm.hidden).toBe(false)
+      dropdown.remove()
+      window.scrollY = 210
+      window.dispatchEvent(new Event('scroll'))
+      expect(vm.hidden).toBe(true)
+      window.scrollY = 0
+      window.dispatchEvent(new Event('scroll'))
+      expect(vm.hidden).toBe(false)
+    } finally {
+      vm.$destroy()
+      vm.$el.remove()
+      Object.defineProperty(window, 'scrollY', scrollPosition)
+    }
+  })
+
   describe('tab-session cache', () => {
     const item = { id: 'Q1', label: 'Practice', imageFile: 'Example.jpg', inventories: [], places: [] }
     const image = { url: 'https://example.org/image.jpg', source: 'https://commons.wikimedia.org/wiki/File:Example.jpg', author: 'Creator', license: 'CC BY-SA' }
@@ -54,7 +111,7 @@ describe('living heritage portal', () => {
       await Vue.nextTick()
     }
     const mountPortal = (page = 'inventory', id = 'Q2', language = 'en') => new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { loadCover () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -300,7 +357,7 @@ describe('living heritage portal', () => {
     it('reuses successful cover metadata but retries missing cover metadata', async () => {
       const images = jest.spyOn(heritage, 'loadImages')
       const mountHome = () => new (Vue.extend(Portal))({
-        components: { MainToolbar: { render: h => h('div') } },
+
         methods: { load () {} },
         beforeCreate () {
           this.$i18n = { locale: 'en' }
@@ -337,7 +394,7 @@ describe('living heritage portal', () => {
     jest.spyOn(heritage, 'loadImages').mockRejectedValue(new Error('offline'))
     const translate = jest.fn(key => key)
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {} },
       beforeCreate () {
         this.$t = translate
@@ -374,7 +431,7 @@ describe('living heritage portal', () => {
     ['location', 'grid'], ['inventory', 'grid']
   ])('opens %s in %s view', (page, mode) => {
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -387,7 +444,7 @@ describe('living heritage portal', () => {
 
   it('resets the view when navigating to a different collection but not for query changes', async () => {
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -411,9 +468,7 @@ describe('living heritage portal', () => {
   it('places gallery credits within the image but outside its topic link', async () => {
     const image = { url: 'https://example.org/image.jpg', source: 'https://commons.wikimedia.org/wiki/File:Example.jpg', author: 'Creator', license: 'CC BY-SA 4.0' }
     const vm = new (Vue.extend(Portal))({
-      components: {
-        MainToolbar: { render: h => h('div') }
-      },
+
       methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
       beforeCreate () {
         this.$t = key => key
@@ -451,7 +506,7 @@ describe('living heritage portal', () => {
   ])('uses the topic toolbar and correct targets on %s', async (page, target) => {
     const item = { id: 'Q1', label: 'Practice', inventories: [], places: [] }
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -491,7 +546,7 @@ describe('living heritage portal', () => {
 
   it.each(['inventory', 'location', 'unesco'])('shows only name, description and countries in %s lists while preserving card details', async page => {
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -541,7 +596,7 @@ describe('living heritage portal', () => {
 
   it('shows italic element counts after punctuated inventory descriptions', async () => {
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -568,7 +623,7 @@ describe('living heritage portal', () => {
 
   it.each(['locations', 'location', 'inventories', 'inventory', 'unesco'])('sorts %s results through the toolbar before pagination', async page => {
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -609,7 +664,7 @@ describe('living heritage portal', () => {
 
   it('sorts country groups and their items without moving special inventory groups', async () => {
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -640,7 +695,7 @@ describe('living heritage portal', () => {
 
   it('translates special inventory headings while retaining Wikidata country labels', async () => {
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
       beforeCreate () {
         this.$i18n = Vue.observable({ locale: 'en' })
@@ -666,7 +721,7 @@ describe('living heritage portal', () => {
 
   it('switches UNESCO grouping between lists and inscription countries', async () => {
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -706,7 +761,7 @@ describe('living heritage portal', () => {
 
   it('groups UNESCO results by inscription year and reverses the year order', async () => {
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -747,7 +802,7 @@ describe('living heritage portal', () => {
 
   it('groups location results by their recorded state and leaves others separate', async () => {
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -781,7 +836,7 @@ describe('living heritage portal', () => {
 
   it('links country headings and collapses subdivisions, with limited-recognition areas separate', async () => {
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -835,7 +890,7 @@ describe('living heritage portal', () => {
 
   it('groups other areas by recorded types, including overlaps and an unmatched group', async () => {
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -884,7 +939,7 @@ describe('living heritage portal', () => {
 
   it('paginates locations by country rather than hidden subdivisions', async () => {
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -913,7 +968,7 @@ describe('living heritage portal', () => {
 
   it.each(['locations', 'location', 'inventories', 'inventory', 'unesco'])('shows all %s results, including subsequent progress', async page => {
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -956,7 +1011,7 @@ describe('living heritage portal', () => {
 
   it('uses grouped columns only for the inventory directory list', async () => {
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -974,7 +1029,7 @@ describe('living heritage portal', () => {
 
   it('filters results using the toolbar search popup and keeps it open while typing', async () => {
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -1012,17 +1067,17 @@ describe('living heritage portal', () => {
 
   it('reflows grid cards when their content changes and disconnects its observer', async () => {
     const originalObserver = global.ResizeObserver
-    let observer
+    const observers = []
     global.ResizeObserver = class {
       constructor (callback) {
         this.callback = callback
         this.observe = jest.fn()
         this.disconnect = jest.fn()
-        observer = this
+        observers.push(this)
       }
     }
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -1034,6 +1089,7 @@ describe('living heritage portal', () => {
       await Vue.nextTick()
       await Vue.nextTick()
       const card = vm.$el.querySelector('.heritage-card')
+      const observer = observers.find(instance => instance.observe.mock.calls.some(([target]) => target === card))
       expect(vm.$el.querySelector('.heritage-grid.masonry-ready')).not.toBeNull()
       expect(observer.observe).toHaveBeenCalledWith(card)
       card.getBoundingClientRect = () => ({ height: 100.5 })
@@ -1048,7 +1104,7 @@ describe('living heritage portal', () => {
       expect(vm.$el.querySelector('.heritage-grid')).toBeNull()
     } finally {
       vm.$destroy()
-      expect(observer.disconnect).toHaveBeenCalled()
+      expect(observers.every(observer => observer.disconnect.mock.calls.length)).toBe(true)
       global.ResizeObserver = originalObserver
     }
   })
@@ -1065,7 +1121,7 @@ describe('living heritage portal', () => {
       }
     } } }))
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -1104,7 +1160,7 @@ describe('living heritage portal', () => {
       }
     } } }))
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -1135,7 +1191,7 @@ describe('living heritage portal', () => {
   it.each(['list', 'gallery', 'grid'])('does not fetch or show location directory images in %s view', async mode => {
     global.fetch = jest.fn()
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -1159,7 +1215,7 @@ describe('living heritage portal', () => {
     const flag = { url: 'https://example.org/flag.png', source: 'https://commons.wikimedia.org/wiki/File:Flag.svg', author: 'Creator', license: 'CC BY-SA' }
     const images = jest.spyOn(heritage, 'loadImages').mockResolvedValue({ 'Flag.svg': flag })
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }
@@ -1184,7 +1240,7 @@ describe('living heritage portal', () => {
 
   it('continues showing heritage item images on individual location pages', async () => {
     const vm = new (Vue.extend(Portal))({
-      components: { MainToolbar: { render: h => h('div') } },
+
       methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
       beforeCreate () {
         this.$i18n = { locale: 'en' }

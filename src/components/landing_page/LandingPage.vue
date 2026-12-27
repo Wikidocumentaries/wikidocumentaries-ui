@@ -1,6 +1,5 @@
 <template>
-  <div class="landing-page">
-    <MainToolBar></MainToolBar>
+  <SiteChrome class="landing-page">
     <div class="cover">
       <!-- <img v-bind:src="photoOfTheDay" class="cover-image"> -->
       <!-- https://upload.wikimedia.org/wikipedia/commons/a/ad/Kulutusosuuskuntien_Keskusliiton_kokoelma_D1974_11333A_%2830804608561%29.jpg -->
@@ -198,13 +197,13 @@
         </div>
       </div>
     </div>
-  </div>
+  </SiteChrome>
 </template>
 
 <script>
 // import WikimapsWarperLayer from '@/openlayersplugin/WikimapsWarperLayer'
 import TopicSearchBox from "@/components/TopicSearchBox";
-import MainToolBar from "@/components/menu/MainToolbar";
+import SiteChrome from "@/components/menu/SiteChrome";
 
 export default {
   name: "LandingPage",
@@ -231,7 +230,7 @@ export default {
   components: {
     TopicSearchBox,
     // WikimapsWarperLayer,
-    MainToolBar
+    SiteChrome
   },
   mounted: function() {
     this.$store.commit("resetState");
@@ -270,13 +269,13 @@ export default {
 
 .cover {
   width: 100%;
-  height: calc(100vh - 63px);
+  height: max(calc(100vh - 63px), calc(var(--site-chrome-height) + 180px));
   position: relative;
 }
 
 .cover-image {
   width: 100%;
-  height: calc(100vh - 63px);
+  height: 100%;
   object-fit: cover;
 }
 

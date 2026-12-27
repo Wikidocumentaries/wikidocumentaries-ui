@@ -3,21 +3,8 @@
     <TopicPageHeader></TopicPageHeader>
     <Banner id="banner"></Banner>
     <Colours id="colours"></Colours>
-    <div ref="wikirow" class="row" :class="[isExpanded ? 'expanded' : 'notexpanded']">
-      <WikipediaArticle class="column one"></WikipediaArticle>
-      <WikidataItem class="column two"></WikidataItem>
-      <div class="haze" id="wiki">
-        <div class="toolbar-item block">
-          <a @click="isExpanded = !isExpanded" class="toolbar-item-a">
-            <i
-              class="wikiglyph"
-              :class="[isExpanded ? 'wikiglyph-caret-up' : 'wikiglyph-caret-down']"
-            ></i>
-          </a>
-          <span class="tooltip">{{ isExpanded ? $t('general.collapse') : $t('general.expand') }}</span>
-        </div>
-      </div>
-    </div>
+    <WikipediaArticle></WikipediaArticle>
+    <WikidataItem></WikidataItem>
     <Teams id="teams"></Teams>
     <Kartta id="kartta"></Kartta>
     <Location id="location"></Location>
@@ -100,11 +87,6 @@ import Works from "@/components/topic_page/Works";
 export default {
   name: "TopicPage",
   props: {},
-  data() {
-    return {
-      isExpanded: false
-    };
-  },
   components: {
     Affiliations,
     Awards,

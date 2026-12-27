@@ -15,6 +15,13 @@ the shared sorting and image-based gallery fallback. Display modes are defined i
 `src/common/viewModes.js`; the shared display menu offers the map option only to
 sections that support it.
 
+On the landing page, topic pages and Living Heritage portal, the color stripe
+stays fixed while navigation hides on downward scrolling and returns on upward
+scrolling. Section toolbars stick within their sections beneath the navigation.
+The image viewer keeps its separate controls and scrolling behavior.
+On topic pages, the article and facts appear one after the other and can be
+expanded independently.
+
 Topic maps use MapLibre GL JS and OpenStreetMap's standard raster tiles, with
 visible attribution. The tile service is best-effort and intended for light use;
 production deployments must follow the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/)

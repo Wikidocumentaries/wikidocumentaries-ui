@@ -1,3 +1,7 @@
+import store from '@/store/store'
+import MainPage from '@/components/MainPage'
+import Vue from 'vue'
+
 jest.mock('@/store/store', () => ({
   state: { wikidocumentaries: { wikidataId: 'Q43489' } },
   dispatch: jest.fn()
@@ -6,9 +10,6 @@ jest.mock('@/components/topic_page/HomePage', () => ({}))
 jest.mock('@/components/WaitPage', () => ({}))
 jest.mock('@/components/TopicSearchBox', () => ({}))
 jest.mock('@/components/menu/UILanguageMenu', () => ({}))
-
-import store from '@/store/store'
-import MainPage from '@/components/MainPage'
 
 describe('Wikipedia topic routing', () => {
   const article = {
@@ -29,6 +30,27 @@ describe('Wikipedia topic routing', () => {
   beforeEach(() => {
     store.dispatch.mockReset()
     store.state.wikidocumentaries.wikidataId = 'Q43489'
+  })
+
+  it('uses shared chrome and preserves portal context only on portal topics', () => {
+    for (const heritageTopic of [false, true]) {
+      const vm = new (Vue.extend(MainPage))({
+        components: {
+          SiteChrome: { render (h) { return h('div', { class: 'shared-chrome' }, [h('div', { class: 'navigation' }, this.$slots.navigation), this.$slots.default]) } },
+          TopicPage: { render: h => h('div') },
+          RouterLink: { props: ['to'], render (h) { return h('a', this.$slots.default) } }
+        },
+        beforeCreate () {
+          this.$store = { state: { wikidocumentariesDataState: 1 } }
+          this.$route = { meta: { heritageTopic }, query: {}, params: { wikidata: 'Q43489' } }
+          this.$i18n = { locale: 'en' }
+          this.$t = key => key
+        }
+      }).$mount()
+      expect(vm.$el.querySelector('.shared-chrome')).not.toBeNull()
+      expect(Boolean(vm.$el.querySelector('.portal-context'))).toBe(heritageTopic)
+      vm.$destroy()
+    }
   })
 
   it('replaces a resolved article route with its QID without fetching it again', async () => {

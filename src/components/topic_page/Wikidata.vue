@@ -1,5 +1,5 @@
 <template>
-  <div class="Wikidata">
+  <div class="Wikidata topic-reading-section" :class="{ 'is-expanded': isExpanded }">
     <div class="toolbar">
       <h1 class="header-title">{{ $t('topic_page.Wikidata.headerTitle') }}</h1>
       <HeaderLink
@@ -10,7 +10,7 @@
         v-show="wikidocumentaries.wikidata != undefined"
       ></HeaderLink>
     </div>
-    <div :class="[isExpanded ? 'expanded' : '']" class="text-container dark" ref="datasection">
+    <div id="facts-content" :class="[isExpanded ? 'expanded' : '']" class="text-container dark" ref="datasection">
       <div class="item-instance-title">{{ title }}</div>
       <div v-if="wikidocumentaries.wikidata != undefined" class="data">
         <ul class="statements">
@@ -60,14 +60,14 @@
         </ul>
       </div>
     </div>
-    <div class="haze" id="wd">
+    <div class="haze">
       <div class="toolbar-item block">
-        <a @click="isExpanded = !isExpanded" class="toolbar-item-a">
+        <button type="button" class="section-toggle toolbar-item-a" :aria-expanded="isExpanded.toString()" aria-controls="facts-content" :aria-label="$t(isExpanded ? 'general.collapse' : 'general.expand')" @click="isExpanded = !isExpanded">
           <i
             class="wikiglyph"
             :class="[isExpanded ? 'wikiglyph-caret-up' : 'wikiglyph-caret-down']"
           ></i>
-        </a>
+        </button>
         <span class="tooltip">{{ isExpanded ? $t('general.collapse') : $t('general.expand')}}</span>
       </div>
     </div>
@@ -328,6 +328,11 @@ export default {
 
 <!-- Add "scoped" attribute to limit CSS to this component only -->
 <style scoped>
+.data {
+  column-width: 350px;
+  column-gap: 20px;
+}
+
 .dev-color {
   color: #52758b;
 }
@@ -363,6 +368,7 @@ export default {
   flex: 0 0 40%;
   font-weight: bold;
   padding-bottom: 5px;
+  overflow-wrap: anywhere;
 }
 
 .statement-label::first-letter {
@@ -382,10 +388,13 @@ export default {
 
 .statement-value {
   flex: 1 1 66%;
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding-bottom: 5px;
 }
 
 ul.statement-values {
+  min-width: 0;
   padding-inline-start: 10px;
 }
 

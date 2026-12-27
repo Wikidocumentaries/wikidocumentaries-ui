@@ -1,29 +1,18 @@
 <template>
      <div class="main-page">
-         <div v-if="wikidocumentariesDataState == WIKI.STATES.READY || wikidocumentariesDataState == WIKI.STATES.LOADING_IMAGES_EXTERNAL" class="main-content">
-            <div class="stripe">
-                <div class="yellow"></div>
-                <div class="orange"></div>
-                <div class="red"></div>
-                <div class="purple"></div>
-                <div class="turquoise"></div>
-                <div class="green"></div>
-            </div>
-            <div id="main-toolbar" class="main-toolbar">
-                <a class="main-button" v-on:click="goToLandingPage">{{ landingPageName }}</a>
-                <TopicSearchBox class="topic-search-box"></TopicSearchBox>
-                <UILanguageMenu class="language-menu"></UILanguageMenu>
-            </div>
-            <nav v-if="$route.meta.heritageTopic" class="portal-context" :aria-label="$t('LivingHeritage.name')">
-                <router-link :to="portalReturn">{{ $t('LivingHeritage.backToCollection') }}</router-link>
-                <router-link :to="{ name: 'heritage-home', query: { language: $i18n.locale } }">{{ $t('LivingHeritage.name') }}</router-link>
-                <router-link :to="{ name: 'TopicPage', params: { wikidata: $route.params.wikidata }, query: { language: $i18n.locale } }" v-if="$route.params.wikidata">{{ $t('LivingHeritage.openWikidocumentaries') }}</router-link>
-            </nav>
+         <SiteChrome v-if="wikidocumentariesDataState == WIKI.STATES.READY || wikidocumentariesDataState == WIKI.STATES.LOADING_IMAGES_EXTERNAL" class="main-content">
+            <template v-if="$route.meta.heritageTopic" #navigation>
+                <nav class="portal-context" :aria-label="$t('LivingHeritage.name')">
+                    <router-link :to="portalReturn">{{ $t('LivingHeritage.backToCollection') }}</router-link>
+                    <router-link :to="{ name: 'heritage-home', query: { language: $i18n.locale } }">{{ $t('LivingHeritage.name') }}</router-link>
+                    <router-link :to="{ name: 'TopicPage', params: { wikidata: $route.params.wikidata }, query: { language: $i18n.locale } }" v-if="$route.params.wikidata">{{ $t('LivingHeritage.openWikidocumentaries') }}</router-link>
+                </nav>
+            </template>
           <component
               v-bind:is="currentTabComponentName"
               class="tab">
           </component>
-        </div>
+        </SiteChrome>
         <div v-else-if="wikidocumentariesDataState == WIKI.STATES.FAIL_WIKI_EXTERNAL" class="user-notify">
             {{ $t('MainPage.wikiTopicErrorMessage') }}
             <a href="/">{{ $t('MainPage.returnToHomeMessage') }}</a>.
@@ -40,8 +29,7 @@ import WIKI from '../store/constants'
 
 import TopicPage from '@/components/topic_page/HomePage'
 import WaitPage from '@/components/WaitPage'
-import TopicSearchBox from '@/components/TopicSearchBox'
-import UILanguageMenu from '@/components/menu/UILanguageMenu'
+import SiteChrome from '@/components/menu/SiteChrome'
 import { portalReturnPath } from '@/common/portalNavigation'
 
 function routeParams(to) {
@@ -72,7 +60,6 @@ export default {
                 },
             ],
             WIKI: WIKI,
-            landingPageName: "Wikidocumentaries",
         }
     },
     computed: {
@@ -89,8 +76,7 @@ export default {
     components: {
         TopicPage,
         WaitPage,
-        UILanguageMenu,
-        TopicSearchBox
+        SiteChrome
     },
     beforeRouteEnter (to, from, next) {
         if (isCanonicalNavigation(to, from)) {
@@ -124,9 +110,6 @@ export default {
                     hash: to.hash
                 }, undefined, error => console.error('Could not navigate to the Wikidata topic:', error));
             });
-        },
-        goToLandingPage(event) {
-            this.$router.push('/');
         }
     }
 }
@@ -140,29 +123,7 @@ export default {
     flex-wrap: wrap;
     gap: 1.2em;
     padding: 12px 20px;
-    background: var(--main-modal-color);
-}
-
-.stripe {
-    flex: 1 0 100%;
-    height: 18px;
-    display: flex;
-    flex-wrap: nowrap;
-}
-
-.main-button {
-    font-weight: bold;
-    font-size: 16pt;
-    color: #333;
-    cursor: pointer;
-    min-width: 0;
-    overflow: hidden;
-    flex-shrink: 1;
-}
-
-a.main-button:hover {
-    box-shadow: none;
-    color: var(--main-red);
+    background: rgba(255, 255, 255, 0.92);
 }
 
 .tab-button {
@@ -189,15 +150,6 @@ a.main-button:hover {
     padding: 0px;
 }
 
-.main-toolbar {
-    display: -ms-flexbox;
-    height: 45px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 20px;
-}
-
 /*. main-toolbar-buttons {
      flex: 1 1 60%;
     -webkit-box-flex: 1;
@@ -207,12 +159,6 @@ a.main-button:hover {
    font-size: 22px;
     font-weight: bold;
 } */
-
-.topic-search-box {
-    display: flex;
-    flex-direction: column;
-    flex-grow: 1;
-}
 
 .language-bar {
     flex: 1 1 180px;

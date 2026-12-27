@@ -157,13 +157,18 @@ a {
     position:relative;
     background: var(--main-txt-color);
     height: calc(100vh - 170px);
+    min-height: calc(var(--site-chrome-height, 0px) + 160px);
     transition: height 0.5s;
 }
 
 .header-compact {
     position:relative;
     background: var(--main-blue);
-    min-height:25vh;
+    min-height: max(25vh, calc(var(--site-chrome-height, 0px) + 160px));
+}
+
+.header-marks {
+    margin-top: calc(var(--site-chrome-height, 0px) + 20px);
 }
 
 .header-image {
