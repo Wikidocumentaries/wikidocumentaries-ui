@@ -172,7 +172,41 @@ export default {
       }))
     }
   },
+  watch: {
+    resultGroups: 'observeCards',
+    mode: 'observeCards'
+  },
+  mounted () {
+    if (typeof ResizeObserver !== 'undefined') {
+      this.cardObserver = new ResizeObserver(entries => {
+        entries.forEach(({ target }) => this.resizeCard(target))
+      })
+      this.observeCards()
+    }
+  },
+  beforeDestroy () {
+    if (this.cardObserver) {
+      this.cardObserver.disconnect()
+      this.cardObserver = null
+    }
+  },
   methods: {
+    resizeCard (card) {
+      const height = card.getBoundingClientRect().height
+      if (height) card.style.setProperty('--card-rows', Math.ceil((height + 15) / 5))
+    },
+    observeCards () {
+      if (!this.cardObserver) return
+      this.$nextTick(() => {
+        if (!this.cardObserver) return
+        this.cardObserver.disconnect()
+        this.$el.querySelectorAll('.heritage-card').forEach(card => {
+          this.resizeCard(card)
+          this.cardObserver.observe(card)
+        })
+        this.$el.querySelectorAll('.heritage-grid').forEach(grid => grid.classList.add('masonry-ready'))
+      })
+    },
     changeGrouping (item) { this.$emit('group', item.id) },
     changeSort (item) { this.$emit('sort', item.id) },
     changeDisplay (item) {
@@ -226,6 +260,8 @@ details[open] > .location-subdivisions-toggle::before { transform: rotate(45deg)
 .heritage-list-image > a:hover { box-shadow: none; }
 .heritage-list-image img { display: block; width: 50px; height: 50px; object-fit: cover; }
 .heritage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 15px; padding: 0 20px; }
+.heritage-grid.masonry-ready { grid-auto-rows: 5px; row-gap: 0; align-items: start; }
+.masonry-ready .heritage-card { grid-row-end: span var(--card-rows, 1); }
 .heritage-card { min-width: 0; border: 1px solid var(--main-modal-color); background: white; }
 .heritage-card-image { position: relative; height: 190px; background: var(--main-blue); isolation: isolate; }
 .heritage-card-image > a { display: block; height: 100%; color: white; }

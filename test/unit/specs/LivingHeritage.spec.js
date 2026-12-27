@@ -1010,6 +1010,49 @@ describe('living heritage portal', () => {
     vm.$destroy()
   })
 
+  it('reflows grid cards when their content changes and disconnects its observer', async () => {
+    const originalObserver = global.ResizeObserver
+    let observer
+    global.ResizeObserver = class {
+      constructor (callback) {
+        this.callback = callback
+        this.observe = jest.fn()
+        this.disconnect = jest.fn()
+        observer = this
+      }
+    }
+    const vm = new (Vue.extend(Portal))({
+      components: { MainToolbar: { render: h => h('div') } },
+      methods: { load () {}, loadCover () {}, fetchVisibleImages () {} },
+      beforeCreate () {
+        this.$i18n = { locale: 'en' }
+        this.$route = { meta: { heritagePage: 'inventory' }, query: {}, params: { id: 'Q2' }, fullPath: '/inventory/Q2' }
+      }
+    }).$mount()
+    try {
+      vm.items = [{ id: 'Q1', label: 'Practice', inventories: [], places: [] }]
+      await Vue.nextTick()
+      await Vue.nextTick()
+      const card = vm.$el.querySelector('.heritage-card')
+      expect(vm.$el.querySelector('.heritage-grid.masonry-ready')).not.toBeNull()
+      expect(observer.observe).toHaveBeenCalledWith(card)
+      card.getBoundingClientRect = () => ({ height: 100.5 })
+      observer.callback([{ target: card }])
+      expect(card.style.getPropertyValue('--card-rows')).toBe('24')
+      card.getBoundingClientRect = () => ({ height: 175 })
+      observer.callback([{ target: card }])
+      expect(card.style.getPropertyValue('--card-rows')).toBe('38')
+      vm.mode = 'list'
+      await Vue.nextTick()
+      await Vue.nextTick()
+      expect(vm.$el.querySelector('.heritage-grid')).toBeNull()
+    } finally {
+      vm.$destroy()
+      expect(observer.disconnect).toHaveBeenCalled()
+      global.ResizeObserver = originalObserver
+    }
+  })
+
   it('loads images and credits in card grid mode', async () => {
     global.fetch = jest.fn(async () => response({ query: { pages: {
       1: {

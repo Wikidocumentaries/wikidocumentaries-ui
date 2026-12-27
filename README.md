@@ -25,9 +25,10 @@ or configure an appropriate tile provider in `src/common/baseMapStyle.js`.
 The portal is available at `/portals/living-heritage`. Its locations, inventories,
 and UNESCO lists use live Wikidata queries across the world; results reflect the
 available Wikidata statements and may be incomplete. Large collections load
-progressively. List, Gallery and Card grid views are available. Cards include
-available collection details. Gallery and Card grid images show Commons
-attribution when attribution metadata is available.
+progressively. List, Gallery and Cards views are available. Cards include
+available collection details. Gallery and Cards images show Commons
+attribution when attribution metadata is available. Card grids adapt to
+different card heights while keeping the result order.
 The Living Heritage Box inventory, location and UNESCO queries use WDQS v2
 (`query-next.wikidata.org`).
 Inventory list counts show distinct elements recorded in Wikidata using the
@@ -60,10 +61,10 @@ geographical areas; an area can appear in more than one group. Unmatched areas
 remain under Other or unclear. Country pages include heritage associated with
 the listed subdivisions. UNESCO results can be grouped by UNESCO list,
 inscription country or recorded inscription year. Individual
-inventory and location pages open in Card grid; the directories and UNESCO page
+inventory and location pages open in Cards view; the directories and UNESCO page
 open in List view.
 Location, inventory and UNESCO collection lists show names,
-descriptions and recorded countries; Card grid retains fuller collection details.
+descriptions and recorded countries; Cards retains fuller collection details.
 List entries show available square thumbnails and include a Wikidata link that
 opens in a new tab. The locations directory does not display location images.
 The monochrome Wikidata icon is adapted from [Wikidata.svg on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Wikidata.svg),

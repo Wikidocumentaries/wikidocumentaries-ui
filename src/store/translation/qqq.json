@@ -52,7 +52,7 @@
 		"display": "Label for choosing how results are displayed.\n{{Identical|Display}}",
 		"list": "Option to display results as a list.\n{{Identical|List}}",
 		"gallery": "Option to display results as an image gallery.\n{{Identical|Gallery}}",
-		"cardGrid": "Option to display results as a grid of cards.",
+		"cardGrid": "Display menu option for results shown as cards in a compact layout.",
 		"viewWikidata": "Accessible label and tooltip for a link to an item's page on Wikidata.",
 		"cardStyle": "Label for selecting a card display style.",
 		"imageFirst": "Option for an image-first card display.",
