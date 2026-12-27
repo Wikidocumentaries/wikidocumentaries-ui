@@ -51,6 +51,10 @@ body {
   height: 100%;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 #app {
   height: 100%;
 }
@@ -186,8 +190,36 @@ a:hover {
   top: var(--site-sticky-offset, 0px);
   z-index: 20;
   background: white;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  padding-right: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   transition: top 220ms ease;
+}
+
+.portal-content .gallery-component > .toolbar .header-title,
+.home-page .gallery-component > .toolbar .header-title,
+.home-page .images-component > .toolbar .header-title,
+.home-page .wikipedia > .toolbar .header-title,
+.home-page .Wikidata > .toolbar .header-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.portal-content .gallery-component > .toolbar::before,
+.home-page .gallery-component > .toolbar::before,
+.home-page .images-component > .toolbar::before,
+.home-page .wikipedia > .toolbar::before,
+.home-page .Wikidata > .toolbar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: var(--site-viewport-width, 100vw);
+  transform: translateX(-50%);
+  background: white;
+  z-index: -1;
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

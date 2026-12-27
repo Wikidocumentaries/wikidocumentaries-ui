@@ -2,30 +2,32 @@
   <section class="gallery-component">
     <div class="toolbar">
       <h2 class="header-title">{{ heading }}</h2>
-      <ToolbarMenu icon="wikiglyph-magnifying-glass" :tooltip="$t('LivingHeritage.search')" :items="[]" :dismiss-on-mouse-leave="false">
-        <div slot="menu-title">{{ $t('LivingHeritage.search') }}</div>
-        <div slot="custom-menu-item" class="search-popup">
-          <label>
-            <span class="visually-hidden">{{ $t('LivingHeritage.search') }}</span>
-            <input type="search" :value="search" @input="$emit('update:search', $event.target.value)">
-          </label>
+      <div class="listing-tools">
+        <ToolbarMenu icon="wikiglyph-magnifying-glass" :tooltip="$t('LivingHeritage.search')" :items="[]" :dismiss-on-mouse-leave="false">
+          <div slot="menu-title">{{ $t('LivingHeritage.search') }}</div>
+          <div slot="custom-menu-item" class="search-popup">
+            <label>
+              <span class="visually-hidden">{{ $t('LivingHeritage.search') }}</span>
+              <input type="search" :value="search" @input="$emit('update:search', $event.target.value)">
+            </label>
+          </div>
+        </ToolbarMenu>
+        <DisplayMenu card-grid @doDisplayChange="changeDisplay" />
+        <ToolbarMenu icon="wikiglyph-sort" :tooltip="$t('menus.sortMenu.tooltip')" :items="sortItems" @doMenuItemAction="changeSort">
+          <div slot="menu-title">{{ $t('menus.sortMenu.title') }}</div>
+        </ToolbarMenu>
+        <ToolbarMenu v-if="groupingMenu" icon="wikiglyph-list-bullet" :tooltip="$t('LivingHeritage.groupBy')" :items="groupItems" @doMenuItemAction="changeGrouping">
+          <div slot="menu-title">{{ $t('LivingHeritage.groupBy') }}: {{ $t(groupItems.find(item => item.id === grouping).text) }}</div>
+        </ToolbarMenu>
+        <div class="toolbar-item refresh-toolbar" :class="{ 'refresh-toolbar-disabled': loading }">
+          <button type="button" class="toolbar-item-a refresh-control" :aria-label="$t('LivingHeritage.refresh')" :disabled="loading" @click="$emit('refresh')">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M19.5 9A8 8 0 1 0 20 14" fill="none" stroke="currentColor" stroke-width="2.2" />
+              <path d="M21 5v6h-6z" fill="currentColor" />
+            </svg>
+          </button>
+          <span class="tooltip" aria-hidden="true">{{ $t('LivingHeritage.refresh') }}</span>
         </div>
-      </ToolbarMenu>
-      <DisplayMenu card-grid @doDisplayChange="changeDisplay" />
-      <ToolbarMenu icon="wikiglyph-sort" :tooltip="$t('menus.sortMenu.tooltip')" :items="sortItems" @doMenuItemAction="changeSort">
-        <div slot="menu-title">{{ $t('menus.sortMenu.title') }}</div>
-      </ToolbarMenu>
-      <ToolbarMenu v-if="groupingMenu" icon="wikiglyph-list-bullet" :tooltip="$t('LivingHeritage.groupBy')" :items="groupItems" @doMenuItemAction="changeGrouping">
-        <div slot="menu-title">{{ $t('LivingHeritage.groupBy') }}: {{ $t(groupItems.find(item => item.id === grouping).text) }}</div>
-      </ToolbarMenu>
-      <div class="toolbar-item refresh-toolbar" :class="{ 'refresh-toolbar-disabled': loading }">
-        <button type="button" class="toolbar-item-a refresh-control" :aria-label="$t('LivingHeritage.refresh')" :disabled="loading" @click="$emit('refresh')">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M19.5 9A8 8 0 1 0 20 14" fill="none" stroke="currentColor" stroke-width="2.2" />
-            <path d="M21 5v6h-6z" fill="currentColor" />
-          </svg>
-        </button>
-        <span class="tooltip" aria-hidden="true">{{ $t('LivingHeritage.refresh') }}</span>
       </div>
     </div>
     <div class="intro">
@@ -224,6 +226,7 @@ export default {
 </script>
 
 <style scoped>
+.listing-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; margin-left: auto; }
 .search-popup { padding: 0 10px 10px; }
 .search-popup input { box-sizing: border-box; width: min(250px, calc(100vw - 80px)); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

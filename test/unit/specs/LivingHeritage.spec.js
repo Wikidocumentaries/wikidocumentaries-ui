@@ -59,12 +59,18 @@ describe('living heritage portal', () => {
       Object.defineProperty(vm.$refs.mainToolbar.$el, 'offsetHeight', { value: 69 })
       Object.defineProperty(vm.$refs.mainToolbar.$el.querySelector('.stripe'), 'offsetHeight', { value: 24 })
       Object.defineProperty(vm.$refs.chrome, 'offsetHeight', { value: 120 })
+      Object.defineProperty(vm.$refs.chrome, 'clientWidth', { value: 1185, configurable: true })
       vm.measure()
       window.scrollY = 100
       window.dispatchEvent(new Event('scroll'))
       expect(vm.hidden).toBe(true)
       await Vue.nextTick()
       expect(vm.$el.style.getPropertyValue('--site-sticky-offset')).toBe('24px')
+      expect(vm.$el.style.getPropertyValue('--site-viewport-width')).toBe('1185px')
+      Object.defineProperty(vm.$refs.chrome, 'clientWidth', { value: 375 })
+      window.dispatchEvent(new Event('resize'))
+      await Vue.nextTick()
+      expect(vm.$el.style.getPropertyValue('--site-viewport-width')).toBe('375px')
       window.scrollY = 96
       window.dispatchEvent(new Event('scroll'))
       expect(vm.hidden).toBe(true)

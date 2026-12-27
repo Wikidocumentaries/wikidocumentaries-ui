@@ -1,5 +1,5 @@
 <template>
-  <div :style="{ '--site-chrome-height': chromeHeight + 'px', '--site-stripe-height': stripeHeight + 'px', '--site-sticky-offset': (hidden ? stripeHeight : chromeHeight) + 'px' }">
+  <div :style="{ '--site-chrome-height': chromeHeight + 'px', '--site-stripe-height': stripeHeight + 'px', '--site-sticky-offset': (hidden ? stripeHeight : chromeHeight) + 'px', '--site-viewport-width': viewportWidth ? viewportWidth + 'px' : '100vw' }">
     <div ref="chrome" class="site-chrome" :class="{ 'site-chrome-hidden': hidden }" @focusin="show">
       <MainToolbar ref="mainToolbar" class="site-main-toolbar" />
       <div v-if="$slots.navigation" class="site-secondary"><slot name="navigation" /></div>
@@ -15,7 +15,7 @@ export default {
   name: 'SiteChrome',
   components: { MainToolbar },
   data () {
-    return { chromeHeight: 63, stripeHeight: 18, hidden: false, lastScrollY: 0 }
+    return { chromeHeight: 63, stripeHeight: 18, viewportWidth: 0, hidden: false, lastScrollY: 0 }
   },
   watch: {
     '$route.fullPath' () {
@@ -45,6 +45,7 @@ export default {
       const mainHeight = toolbar.offsetHeight
       const stripe = toolbar.querySelector('.stripe')
       const height = this.$refs.chrome.offsetHeight
+      this.viewportWidth = this.$refs.chrome.clientWidth
       if (mainHeight && height) {
         this.chromeHeight = height
         if (stripe && stripe.offsetHeight) this.stripeHeight = stripe.offsetHeight

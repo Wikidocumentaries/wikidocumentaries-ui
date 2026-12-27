@@ -18,6 +18,8 @@ sections that support it.
 On the landing page, topic pages and Living Heritage portal, the color stripe
 stays fixed while navigation hides on downward scrolling and returns on upward
 scrolling. Section toolbars stick within their sections beneath the navigation.
+Their white backgrounds span the page while their controls remain aligned with
+the section content. The page reserves space for classic scrollbars.
 The image viewer keeps its separate controls and scrolling behavior.
 On topic pages, the article and facts appear one after the other and can be
 expanded independently.
