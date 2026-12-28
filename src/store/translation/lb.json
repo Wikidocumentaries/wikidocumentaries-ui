@@ -7,6 +7,25 @@
 			"Volvox"
 		]
 	},
+	"LivingHeritage": {
+		"unesco": "UNESCO-Lëschten",
+		"groupByList": "UNESCO-Lëscht",
+		"otherPlaces": "Aner Gebidder",
+		"continents": "Kontinenter",
+		"historicalAreas": "Historesch Länner a Regiounen",
+		"culturalAreas": "Kulturell Regiounen",
+		"geographicalAreas": "Geographesch Regiounen",
+		"subdivisions": "Administrativ Andeelunge weisen",
+		"noUnescoList": "UNESCO-Lëscht net disponibel",
+		"gallery": "Galerie",
+		"viewWikidata": "Op Wikidata kucken",
+		"noImage": "Kee Bild disponibel",
+		"imageCredit": "Bildinformatiounen",
+		"places": "Plazen",
+		"types": "Typpen",
+		"showMore": "Méi weisen",
+		"results": "{count} Resultater"
+	},
 	"LandingPage": {
 		"search": "Sichen",
 		"searchInputPlaceHolder": "Fannt en Theema oder leet en neit Theema un",
