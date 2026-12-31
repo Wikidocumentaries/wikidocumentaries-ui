@@ -5,6 +5,18 @@
 			"Tauqeerkhansurani"
 		]
 	},
+	"LivingHeritage": {
+		"locations": "محل وقوع",
+		"search": "ڳولو",
+		"continents": "براعظم",
+		"list": "تندیر",
+		"gallery": "گیلری",
+		"cardGrid": "کارڈ",
+		"places": "جاہیں",
+		"showAll": "سب ݙکھاؤ",
+		"retry": "ولدا کوشش کرو",
+		"refresh": "تازہ کرو"
+	},
 	"LandingPage": {
 		"search": "ڳولو",
 		"searchInputPlaceHolder": "کوئی موضوع ڳولو یا نواں موضوع بݨاؤ",

@@ -4,10 +4,14 @@
 			"Amirsara",
 			"FarsiNevis",
 			"Jeeputer",
+			"LProfo",
 			"McDutchie",
 			"Mohammad ebz",
 			"Sunfyre"
 		]
+	},
+	"LivingHeritage": {
+		"limitedRecognition": "منطقه‌هایی با بازشناسی محدود"
 	},
 	"LandingPage": {
 		"search": "جستجو",
