@@ -1,28 +1,18 @@
 <template>
      <div class="main-page">
-         <div v-if="wikidocumentariesDataState == WIKI.STATES.READY || wikidocumentariesDataState == WIKI.STATES.LOADING_IMAGES_EXTERNAL" class="main-content">
-            <div class="stripe">
-                <div class="yellow"></div>
-                <div class="orange"></div>
-                <div class="red"></div>
-                <div class="purple"></div>
-                <div class="turquoise"></div>
-                <div class="green"></div>
-            </div>
-             <div id="main-toolbar" class="main-toolbar">
-                <div class="left-align">
-                    <a class="main-button" v-on:click="goToLandingPage">{{ landingPageName }}</a>
-                </div>
-                <div class="right-align">
-                    <TopicSearchBox class="topic-search-box"></TopicSearchBox>
-                    <UILanguageMenu class="language-menu"></UILanguageMenu>
-                </div>
-            </div>
+         <SiteChrome v-if="wikidocumentariesDataState == WIKI.STATES.READY || wikidocumentariesDataState == WIKI.STATES.LOADING_IMAGES_EXTERNAL" class="main-content">
+            <template v-if="$route.meta.heritageTopic" #navigation>
+                <nav class="portal-context" :aria-label="$t('LivingHeritage.name')">
+                    <router-link :to="portalReturn">{{ $t('LivingHeritage.backToCollection') }}</router-link>
+                    <router-link :to="{ name: 'heritage-home', query: { language: $i18n.locale } }">{{ $t('LivingHeritage.name') }}</router-link>
+                    <router-link :to="{ name: 'TopicPage', params: { wikidata: $route.params.wikidata }, query: { language: $i18n.locale } }" v-if="$route.params.wikidata">{{ $t('LivingHeritage.openWikidocumentaries') }}</router-link>
+                </nav>
+            </template>
           <component
               v-bind:is="currentTabComponentName"
               class="tab">
           </component>
-        </div>
+        </SiteChrome>
         <div v-else-if="wikidocumentariesDataState == WIKI.STATES.FAIL_WIKI_EXTERNAL" class="user-notify">
             {{ $t('MainPage.wikiTopicErrorMessage') }}
             <a href="/">{{ $t('MainPage.returnToHomeMessage') }}</a>.
@@ -38,11 +28,24 @@ import store from '@/store/store'
 import WIKI from '../store/constants'
 
 import TopicPage from '@/components/topic_page/HomePage'
-import MapPlaceMatchPage from '@/components/map_place_match_page/MapPlaceMatchPage'
-import MapSearchPage from '@/components/map_search_page/MapSearchPage'
 import WaitPage from '@/components/WaitPage'
-import TopicSearchBox from '@/components/TopicSearchBox'
-import UILanguageMenu from '@/components/menu/UILanguageMenu'
+import SiteChrome from '@/components/menu/SiteChrome'
+import { portalReturnPath } from '@/common/portalNavigation'
+
+function routeParams(to) {
+    return {
+        topic: to.params.topic,
+        wikidata: to.params.wikidata,
+        language: (to.query.language != undefined ? to.query.language : (to.params.language || 'fi'))
+    }
+}
+
+function isCanonicalNavigation(to, from) {
+    return (from.path.indexOf('/wikipedia/') === 0 || from.name === 'heritage-wikipedia') &&
+        (to.name === 'TopicPage' || to.name === 'heritage-topic') &&
+        to.params.wikidata === store.state.wikidocumentaries.wikidataId &&
+        routeParams(to).language === routeParams(from).language;
+}
 
 export default {
     name: 'MainPage',
@@ -57,61 +60,56 @@ export default {
                 },
             ],
             WIKI: WIKI,
-            landingPageName: "Wikidocumentaries",
         }
     },
     computed: {
         wikidocumentariesDataState () {
             return this.$store.state.wikidocumentariesDataState;
         },
+        portalReturn () {
+            const path = portalReturnPath(this.$route.query.from)
+            return path === '/portals/living-heritage'
+                ? { name: 'heritage-home', query: { language: this.$i18n.locale } }
+                : path
+        },
     },
     components: {
         TopicPage,
-        MapPlaceMatchPage,
-        MapSearchPage,
         WaitPage,
-        UILanguageMenu,
-        TopicSearchBox
+        SiteChrome
     },
     beforeRouteEnter (to, from, next) {
-        //console.log(to);
-        // TODO
-
-        var params = {
-            topic: to.params.topic,
-            wikidata: to.params.wikidata,
-            language: (to.query.language != undefined ? to.query.language : 'fi')
+        if (isCanonicalNavigation(to, from)) {
+            next();
+            return;
         }
-
-        store.dispatch('updateWikidocumentaries', params).then(res => next());
+        const params = routeParams(to);
+        const loading = store.dispatch('updateWikidocumentaries', params);
+        next(vm => vm.canonicalizeWikipediaRoute(to, params.language, loading));
     },
     beforeRouteUpdate (to, from, next) {
-        //console.log(to);
-        // TODO
-
-        var params = {
-            topic: to.params.topic,
-            wikidata: to.params.wikidata,
-            language: (to.query.language != undefined ? to.query.language : 'fi')
+        if (isCanonicalNavigation(to, from)) {
+            next();
+            return;
         }
 
-        store.dispatch('updateWikidocumentaries', params).then(res => next());
-    },
-    created () {
-        //console.log(window.location);
-        var langParam = null;
-        var langParamIndex = window.location.search.indexOf('language');
-        if (langParamIndex != -1) {
-            langParam = window.location.search.substr(langParamIndex + 9, 2);
-        }
-        //console.log/(langParam);
-
-        var language = (langParam != null ? langParam : this.$i18n.locale);
-        this.$i18n.locale = language;
+        const params = routeParams(to);
+        const loading = store.dispatch('updateWikidocumentaries', params);
+        next();
+        this.canonicalizeWikipediaRoute(to, params.language, loading);
     },
     methods: {
-        goToLandingPage(event) {
-            this.$router.push('/');
+        canonicalizeWikipediaRoute(to, language, loading) {
+            if (to.path.indexOf('/wikipedia/') !== 0 && to.name !== 'heritage-wikipedia') return;
+            loading.then(data => {
+                if (!data || !data.wikidata || this.$route.fullPath !== to.fullPath) return;
+                this.$router.replace({
+                    name: to.name === 'heritage-wikipedia' ? 'heritage-topic' : 'TopicPage',
+                    params: { wikidata: data.wikidata.id },
+                    query: Object.assign({}, to.query, { language }),
+                    hash: to.hash
+                }, undefined, error => console.error('Could not navigate to the Wikidata topic:', error));
+            });
         }
     }
 }
@@ -120,24 +118,12 @@ export default {
 <!-- Add "scoped" attribute to limit CSS to this component only -->
 <style scoped>
 
-.stripe {
-    flex: 1 0 100%;
-    height: 18px;
+.portal-context {
     display: flex;
-    flex-wrap: nowrap;
-}
-
-.main-button {
-    font-weight: bold;
-    font-size: 16pt;
-    margin-left: 20px;
-    color: #333;
-    cursor: pointer;
-}
-
-a.main-button:hover {
-    box-shadow: none;
-    color: var(--main-red);
+    flex-wrap: wrap;
+    gap: 1.2em;
+    padding: 12px 20px;
+    background: rgba(255, 255, 255, 0.92);
 }
 
 .tab-button {
@@ -164,14 +150,6 @@ a.main-button:hover {
     padding: 0px;
 }
 
-.main-toolbar {
-    display: -ms-flexbox;
-    height: 45px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
 /*. main-toolbar-buttons {
      flex: 1 1 60%;
     -webkit-box-flex: 1;
@@ -181,11 +159,6 @@ a.main-button:hover {
    font-size: 22px;
     font-weight: bold;
 } */
-
-.topic-search-box {
-    display: flex;
-    flex-direction: column;
-}
 
 .language-bar {
     flex: 1 1 180px;

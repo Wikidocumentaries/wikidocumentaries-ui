@@ -1,0 +1,216 @@
+{
+	"@metadata": {
+		"authors": [
+			"Winston Sung"
+		]
+	},
+	"LandingPage": {
+		"search": "Traži",
+		"searchInputPlaceHolder": "Pronađite temu ili izradite novu",
+		"searchInputSearchOnly": "Nađi temu",
+		"showMore": "Prikaži više stavki",
+		"createNew": "Napravi novu stavku",
+		"intro": "Wikidokumentari su wiki za malu povijest — mjesto za skupljanje tragova povijesti i njihovo pretvaranje u priče. Započnite traženjem teme koja vas zanima!",
+		"titleStatus": "Status",
+		"status": "Sajt je u probnoj fazi (demo). Mnoge od najvažnijih mogućnosti za sada nisu dostupne; također, sajt možda neće raditi prema svim očekivanjima.",
+		"moreBelow": "Pročitajte više u nastavku",
+		"more": "Pročitajte više",
+		"moreLink": "Pročitajte više na",
+		"titleTopics": "Teme",
+		"titleMedia": "Slike i snimke",
+		"statusMedia": "Slike i snimke za sada se preuzimaju s Finna.fi, Flickr i Ostave. Radimo na točnijem pronalaženju slika i poboljšanju metapodataka za svaki od izvora. Svi novi izvori slike i snimci su dobrodošli!",
+		"titleTools": "Alati",
+		"titleLanguages": "Jezici",
+		"titleTechnology": "Tehnologija",
+		"titleCreators": "Tvoritelji",
+		"titleTeam": "Tim",
+		"titleThanks": "S posebnom zahvalnošću",
+		"titlePartners": "Partneri",
+		"titleFunding": "S ljubaznom podrškom",
+		"titleBy": "Projekt na",
+		"titleTranslate": "Prevođenje",
+		"titleContent": "Dodavajte svoj sadržaj",
+		"joinContent": "Ako imate sliku, snimak, dokument, mapu ili zbirku podataka što želite da bude ovdje, tada dajte pogledati ih zajedno da vidimo jesu li dovoljno podobni se uklopiti u neki od postojećih dovodnika, ili trebamo pronaći novi način povezivanja. Radujemo se organiziranju radionica za predstavljanje povijesnog saznanja zajedno sa zajednicama od interesa.",
+		"titleDevelop": "Stvarajte alate i općonastavne zadatke.",
+		"joinDevelop": "Želimo dodati više alata i stvoriti nove zadatke opće namjene u suradnji s organizacijama i razvojnicima alata.",
+		"facebook": "Grupa na Facebooku",
+		"blog": "Blog",
+		"email": "E-pošta",
+		"github": "Skaldište Github"
+	},
+	"MainPage": {
+		"topicPageName": "Tematska stranica",
+		"mapPlaceMatchPageName": "Pridruži imena mjesta",
+		"mapSearchPageName": "Pretraži mape",
+		"wikiTopicErrorMessage": "Nisam mogao pronaći stranicu za temu na Wikipediji na trenutnom jeziku, ili pak sam naišao na neočekivanu grešku.",
+		"returnToHomeMessage": "Nazad na početnu stranicu"
+	},
+	"WaitPage": {
+		"waitMessage": "Molimo pričekajte... Preuzimam podatke iz Wikipedije, Wikipodataka, Ostave, MapWarper, Finna, Flickr ..."
+	},
+	"topic_page": {
+		"BaseMapDialog": {
+			"chooseMapTitle": "Izaberite povijesne bazove karte",
+			"chooseMapHelpNote": "Savjet: Ctrl+grip omogućuje odabir više mapa odjednom",
+			"yearAbbreviation": "g."
+		},
+		"Header": {
+			"titleEditText": "Uredi naslov",
+			"titleApproveText": "Odobri naslov",
+			"subtitleEditText": "Uredi opis",
+			"subtitleApproveText": "Odobri opis"
+		},
+		"TopicImages": {
+			"headerTitle": "Slike iz arhiva",
+			"intro": "Ove slike se skupljaju iz nekoliko izvora i ne moraju uvijek biti točne i reprezentativne za temu. Možete vidjeti izvornu sliku i smjestiti je na kartu, ako postoji postavna igla.",
+			"actionsMenu": {
+				"menuTitle": "Prikaži i rasporedi slike",
+				"tooltip": "Prikaži ili rasporedi slike",
+				"showImagesOnMapMenuText": "Prikaži sve slike na mapi",
+				"showImagesOnTimelineMenuText": "Prikaži sve slike u vrijemeslijedu",
+				"selectPortraits": "Odaberite kvalitetne portrete ove osobe",
+				"arrangeByTime": "Sortiraj slike po vremenu",
+				"selectWorks": "Izaberite slike s radova"
+			},
+			"facetMenu": {
+				"menuTitle": "Aspektne slike iz",
+				"menuTooltip": "Aspektne slike prema drugim kriterijima",
+				"time": "vrijeme",
+				"map": "karta",
+				"people": "ljudi",
+				"places": "mjesta",
+				"topics": "teme",
+				"form": "oblik",
+				"imageSize": "veličina slike",
+				"large": "velika",
+				"medium": "srednja",
+				"small": "mala",
+				"type": "vrsta medija",
+				"creator": "tvorac",
+				"platform": "platforma",
+				"source": "izvor",
+				"saveSelection": "Spremi izabrano kao zbirka",
+				"clear": "Poništi izbor"
+			},
+			"imagesActionMenu": {
+				"menuTitle": "Radnje",
+				"menuTooltip": "Radnje",
+				"doGeolocatingText": "Zadaj lokaciju...",
+				"showImageText": "Prikaži sliku",
+				"selectFeatured": "Napravi je slikom zaglavlja"
+			},
+			"imagesRemoveMenu": {
+				"menuTitle": "Ukloni sliku jer...",
+				"shortMenuTitle": "Ukloni sliku",
+				"menuTooltip": "Ukloni sliku",
+				"remDepicted": {
+					"menuTitle": "Prikazuje ovu temu umjesto navedene",
+					"shortMenuTitle": "Prikazuje drugu",
+					"search": "Pretraži temu",
+					"browse": "Pregledaj povezane teme"
+				},
+				"remCreator": {
+					"menuTitle": "Je djelo ovog tvoritelja, umjesto navedenog",
+					"shortMenuTitle": "Djelo je drugog tvoritelja",
+					"search": "Pretraži tvoritelja",
+					"browse": "Pregledaj povezane stvaraoce"
+				},
+				"remInappropriate": {
+					"menuTitle": "Neugodna jer",
+					"shortMenuTitle": "Neugodna je",
+					"privacy": "Ona krši privatnost prikazane osobe",
+					"violence": "To pokazuje brutalno nasilje",
+					"sex": "Prikazuje očigledan spolni odnos",
+					"copyvio": "Krši autorska prava",
+					"explain": "Napišite pribelešku s objašnjenjem"
+				}
+			}
+		},
+		"TopicMap": {
+			"headerTitle": "Tema na mapi",
+			"chooseHistoricalBasemapMenuText": "Izaberite povijesne bazove karte...",
+			"hideImagesMenuText": "Sakrij slike",
+			"chooseTimelineMapsMenuText": "Izaberite vremesledne mape...",
+			"showNearbyPlacesMenuText": "Prikaži mjesta u blizini",
+			"hideNearbyPlacesMenuText": "Sakrij mjesta u blizini"
+		},
+		"TopicNewspapers": {
+			"headerTitle": "Izrezci novina",
+			"searhTopicFromArchivesMenuText": "Potraži novine u Nacionalnoj knjižnici Finske",
+			"addClipFromArchivesMenuText": "Dodaj izrezak..."
+		},
+		"TopicTimeline": {
+			"headerTitle": "Vrijemeslijed",
+			"showEventsOnTimelineMenuText": "Prikaži tematske događaje u vrijemeslijedu",
+			"centuryText": "v."
+		},
+		"Wikidata": {
+			"headerTitle": "Fakti",
+			"extLink": {
+				"linkTitleWD": "Pogl. ili uredi na Wikipoatke"
+			},
+			"noTopicFoundText": "Nisam pronašao temu"
+		},
+		"Wikipedia": {
+			"headerTitle": "Članak",
+			"missingArticle": "Ova tema nema članak na srpskohrvatskom jeziku. Pogledajte u gornjem izborniku postoje li članci na drugim jezicima, ili pak stvorite članak klikom na znak plus.",
+			"extLink": {
+				"linkTitleWP": "Pročitaj ili uredi na Wikipediji"
+			},
+			"addLink": {
+				"linkTitleWP": "Napravi članak na Wikipediji"
+			},
+			"languageMenu": {
+				"menuTitle": "Pročitajte članak na drugom jeziku",
+				"translateArticleText": "Prevedite ovaj članak na svoj jezik",
+				"otherLanguagestext": "Drugi jezici"
+			}
+		}
+	},
+	"map_place_match_page": {
+		"PlaceMatchSettings": {
+			"headerTitle": "Pridruži imena mjesta"
+		}
+	},
+	"map_search_page": {
+		"HistoricalMapsSearch": {
+			"headerTitle": "Pretraži povijesne karte",
+			"filterBySourceMenuText": "Filtriraj prema izvoru...",
+			"filterByTimeMenuText": "Filtritaj prema vremenu...",
+			"filterByMapMenuText": "Filtriraj prema mapama..."
+		}
+	},
+	"openlayersplugin": {
+		"WikimapsWarperLayer": {
+			"attribution1PrefixText": "Za povijesnu baznu mapu pogledajte suptilne i autorskopravne podatke s",
+			"attribution2PrefixText": "Ispravljena mapa od"
+		}
+	},
+	"menu": {
+		"TransparencySliderMenuItem": {
+			"transparencyLabel": "Premazivanje na povijesnoj baznoj mapi:"
+		}
+	},
+	"general": {
+		"ok": "U redu",
+		"cancel": "Otkaži",
+		"helpText": "Pomoć",
+		"menus": {
+			"actionMenuTitle": "Radnje",
+			"actionMenuTooltip": "Radnje",
+			"languageMenuTitle": "Izaberite jezik",
+			"myLanguagesItem": "Moji jezici",
+			"languageMenuTranslate": "Prevedite ovaj članak na srpskohrvatski"
+		},
+		"languages": {
+			"fi": "finski",
+			"en": "engleski",
+			"sv": "švedski",
+			"es": "spanski"
+		}
+	},
+	"Banner": {
+		"WLM": "Wiki voli spomenike $1",
+		"WLMButton": "Otpremi sliku"
+	}
+}

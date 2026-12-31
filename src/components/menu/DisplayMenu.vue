@@ -1,5 +1,5 @@
 <template>
-    <ToolbarMenu icon="wikiglyph-view-details" :tooltip="$t('topic_page.Works.displayMenuTooltip')" :items="toolbarActionMenuItems" @doMenuItemAction="onDoMenuItemAction">
+    <ToolbarMenu icon="wikiglyph-display" :tooltip="$t('topic_page.Works.displayMenuTooltip')" :items="toolbarActionMenuItems" @doMenuItemAction="onDoMenuItemAction">
         <div slot="menu-title">{{ $t('topic_page.Works.displayMenuTitle') }}</div>
     </ToolbarMenu>
 </template>
@@ -7,32 +7,41 @@
 <script>
 
 import ToolbarMenu from '@/components/menu/ToolbarMenu'
-
-const MENU_ACTIONS = {
-    GALLERY: 0,
-    LIST: 1,
-}
+import { VIEW_MODES } from '@/common/viewModes'
 
 export default {
     name: 'DisplayMenu',
     props: {
-      doDisplayChange: Function
+      doDisplayChange: Function,
+      map: { type: Boolean, default: false },
+      cardGrid: { type: Boolean, default: false }
     },
-    data () {
-        return {
-            toolbarActionMenuItems: [
+    computed: {
+        toolbarActionMenuItems () {
+            const items = [
                 {
-                    id: MENU_ACTIONS.GALLERY,
+                    id: VIEW_MODES.GALLERY,
                     text: 'topic_page.Works.displayMenuOptionGallery'
                 },
                 {
-                    id: MENU_ACTIONS.LIST,
+                    id: VIEW_MODES.LIST,
                     text: 'topic_page.Works.displayMenuOptionList'
-                },
-            ],
-        };
-    },
-    computed: {
+                }
+            ]
+            if (this.map) {
+                items.push({
+                    id: VIEW_MODES.MAP,
+                    text: 'topic_page.Works.displayMenuOptionMap'
+                })
+            }
+            if (this.cardGrid) {
+                items.push({
+                    id: VIEW_MODES.CARD_GRID,
+                    text: 'LivingHeritage.cardGrid'
+                })
+            }
+            return items
+        }
     },
     components: {
         ToolbarMenu,

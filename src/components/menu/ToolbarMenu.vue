@@ -1,12 +1,14 @@
 <template>
-    <div class="toolbar-item" @mouseleave="hideMenu">
-        <a href="#" @click.prevent="switchShowMenu" class="toolbar-item-a"><i class="wikiglyph" :class="icon"></i></a><span class="tooltip">{{ tooltip }}</span>
+    <div class="toolbar-item" @mouseleave="onMouseLeave" @keydown.esc.stop="hideMenu">
+        <a href="#" @click.prevent="switchShowMenu" :aria-label="tooltip" :aria-expanded="shouldShowMenu.toString()" class="toolbar-item-a"><i class="wikiglyph" :class="icon"></i></a><span class="tooltip">{{ tooltip }}</span>
         <div :class="[shouldShowMenu ? showClass : hideClass]">
             <div class="menu-title">
                 <slot name="menu-title"></slot>
             </div>
             <div class="options">
-            <a v-for="item in items" :key="item.id" href="#" @click.prevent="doMenuItemAction(item)">{{  $t(item.text) }}</a>
+                <a v-for="item in items" :key="item.id" href="#" @click.prevent="doMenuItemAction(item)">
+                    {{ translateItems ? $t(item.text) : item.text }}
+                </a>
             </div>
             <slot name="menu-link"></slot>
             <slot name="custom-menu-item"></slot>
@@ -20,7 +22,11 @@ export default {
     props: {
         icon: String,
         items: Array,
-        tooltip: String
+        tooltip: String,
+        dismissOnMouseLeave: { type: Boolean, default: true },
+        translateItems: {
+            default: true
+        },
     },
     data () {
         return {
@@ -28,6 +34,12 @@ export default {
             showClass: 'dropdown-content',
             hideClass: 'dropdown-content-hide'
         }
+    },
+    mounted () {
+        if (!this.dismissOnMouseLeave) document.addEventListener('click', this.onDocumentClick);
+    },
+    beforeDestroy () {
+        if (!this.dismissOnMouseLeave) document.removeEventListener('click', this.onDocumentClick);
     },
     methods: {
         switchShowMenu () {
@@ -39,6 +51,12 @@ export default {
         },
         hideMenu() {
             this.shouldShowMenu = false;
+        },
+        onMouseLeave() {
+            if (this.dismissOnMouseLeave) this.hideMenu();
+        },
+        onDocumentClick(event) {
+            if (!this.$el.contains(event.target)) this.hideMenu();
         },
         doMenuItemAction (item) {
             //console.log("doMenuItemAction:", item);
@@ -55,6 +73,7 @@ export default {
 .menu-title {
     padding: 6px 10px;
     font-size: 1.3em;
+    font-weight: 600;
 }
 
 /* Dropdown Content (Hidden by Default) */
@@ -97,7 +116,7 @@ export default {
 }
 
 .options {
-    max-height: 198px;
+    max-height: 205px;
     overflow-y: scroll;
 }
 
